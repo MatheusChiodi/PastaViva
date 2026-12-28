@@ -41,7 +41,7 @@ async function show(iframe, html, css, path, files = {}) {
 const KIND = { salvo: 'Salvo', inicio: 'Antes da primeira mudança', fora: 'Mudou fora do editor', marco: 'Versão guardada' };
 let opened = null;
 export const openHistory = guard(async (tab = 'versoes') => {
-  if (opened || !S.page) return; finishText();
+  if (opened?.open || !S.page) return; finishText();
   const V = S.versions; let sel = null, page = S.page.path, compare = true, job = 0, wide = 0.5, renderedTab = tab, items = null;
   const now = { files: Object.fromEntries(V.texts().map(([p, t]) => [p, t])), css: S.styles.clone(), html: S.page.html() };
   const steps = [...S.undo, snap()];
@@ -57,7 +57,7 @@ export const openHistory = guard(async (tab = 'versoes') => {
   const fit = () => { const r = box.getBoundingClientRect(); if (!r.width) return; scale = Math.min(1, r.width / S.width); view.style.width = S.width * scale + 'px'; for (const f of [old, cur]) f.style.cssText = `width:${S.width}px;height:${r.height / scale}px;transform:scale(${scale});${f === cur ? 'clip-path:' + (cur.style.clipPath || 'none') : ''}`; };
   const watch = new ResizeObserver(fit); watch.observe(box);
 
-  const d = h('dialog.history', { 'aria-label': 'Histórico', onclose: () => { watch.disconnect(); d.remove(); opened = null; } },
+  const d = h('dialog.history', { 'aria-label': 'Histórico', onclose: () => { watch.disconnect(); d.remove(); } },
     h('div.vside', h('div.vtop', h('h2', 'Histórico'), iconBtn('Fechar', 'x', () => d.close())), head, list), h('div.vmain', box, empty, foot));
 
   const go = guard(async (item) => {

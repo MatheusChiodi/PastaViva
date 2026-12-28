@@ -90,7 +90,7 @@ function results(text) {
 
 let box = null;
 export const openPalette = guard(async () => {
-  if (box || !S.page) return; let items = [], at = 0;
+  if (box?.open || !S.page) return; let items = [], at = 0;
   const input = h('input', { type: 'text', role: 'combobox', placeholder: S.sel ? `Buscar, ou mudar ${nameOf(S.sel)}: "cor azul", "tamanho 40"` : 'Buscar ações, elementos, páginas e arquivos', 'aria-label': 'Buscar', 'aria-expanded': 'true', 'aria-controls': 'pal-list', autocomplete: 'off', spellcheck: false, oninput: () => { at = 0; fill(); }, onkeydown: (e) => {
     const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d && items.length) { e.preventDefault(); at = (at + d + items.length) % items.length; mark(); }
     if (e.key === 'Enter') { e.preventDefault(); run(items[at]); }
@@ -104,7 +104,7 @@ export const openPalette = guard(async () => {
     items.forEach((x, i) => { if (x.type !== type) out.push(h('h3', (type = x.type))); out.push(h('div.pal-row', { id: 'pal-' + i, role: 'option', onmousemove: () => { if (at !== i) { at = i; mark(); } }, onclick: () => run(x) }, x.swatch ? h('span.swatch', { style: `background:${x.swatch}` }) : icon(x.icon), h('span.pal-name', x.name), x.sub && h('small', x.sub), x.keys && h('kbd', x.keys))); });
     list.replaceChildren(...(out.length ? out : [h('p.hint', 'Nada encontrado. Tente o nome de um elemento, de uma página ou de um estilo.')])); list.scrollTop = 0; mark();
   };
-  box = h('dialog.palette', { 'aria-label': 'Buscar', onclose: () => { box.remove(); box = null; }, onclick: (e) => { if (e.target === box) box.close(); } }, h('div.pal-top', icon('search'), input, h('kbd', 'Esc')), list);
+  const d = box = h('dialog.palette', { 'aria-label': 'Buscar', onclose: () => d.remove(), onclick: (e) => { if (e.target === d) d.close(); } }, h('div.pal-top', icon('search'), input, h('kbd', 'Esc')), list);
   document.body.append(box); fill(); box.showModal(); input.focus();
 });
 ext.bar.unshift(() => h('button.find', { type: 'button', title: 'Buscar ações, elementos e estilos (Ctrl+K)', onclick: openPalette }, icon('search'), h('span', 'Buscar')));

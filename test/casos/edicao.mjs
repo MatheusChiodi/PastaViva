@@ -18,6 +18,7 @@ test('busca', async (p) => {
   await palette(p, 'opacidade'); await key(p, 'Enter'); ok('leva ao campo do painel', await p.evaluate(() => document.activeElement.closest('.srow')?.innerText.includes('Opacidade')));
   await F(p).locator('h1').click(); await palette(p, 'sobre'); await p.locator('.pal-row', { hasText: 'sobre.html' }).first().click(); await F(p).locator('text=Sobre nós').waitFor(); ok('abre página', true);
   await key(p, 'Control+k'); await key(p, 'Escape'); ok('Esc fecha', (await p.locator('.palette').count()) === 0);
+  ok('reabre na hora', await p.evaluate(() => { const k = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); k(); document.querySelector('.palette').close(); k(); return !!document.querySelector('.palette[open]'); })); await key(p, 'Escape');
   await key(p, '?'); ok('lista os atalhos', await p.locator('.keys').isVisible()); await p.screenshot({ path: `${shots}/atalhos.png` });
 });
 
