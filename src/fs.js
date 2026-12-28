@@ -194,5 +194,7 @@ const kv = async (mode, fn) => { const d = await db(); try { return await new Pr
 export const kvGet = (k) => kv('readonly', (s) => s.get(k));
 export const kvPut = (k, v) => kv('readwrite', (s) => s.put(v, k));
 export const kvDelete = (k) => kv('readwrite', (s) => s.delete(k));
-export async function remember(handle) { try { await kvPut('last', handle); } catch { /* navegador sem suporte */ } }
-export async function recall() { try { return (await kvGet('last')) || null; } catch { return null; } }
+export const guardar = kvPut;
+export const buscar = (k) => kvGet(k).then((v) => v || null, () => null);
+export const remember = (handle) => guardar('last', handle).catch(() => { /* navegador sem suporte */ });
+export const recall = () => buscar('last');

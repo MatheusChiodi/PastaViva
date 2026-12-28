@@ -33,6 +33,7 @@ const motor = text(await run('src/motor.js'), '.js');
 const motor3d = '/* three.js, licença MIT, threejs.org */\n' + text(await run('src/motor3d.js'), '.js');
 const app = await run('src/main.js');
 const safe = (s) => { if (/<\/script|<!--/i.test(s)) throw new Error('script com texto que fecha a tag'); return s; };
-const html = (await readFile('src/index.html', 'utf8')).replace(/\{\{(\w+)\}\}/g, (_, k) => ({ css: text(app, '.css'), motor: safe(motor), motor3d: safe(motor3d), app: text(app, '.js').replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--') })[k]);
+const marca = await readFile('src/marca.svg', 'utf8').then((t) => t.trim());
+const html = (await readFile('src/index.html', 'utf8')).replace(/\{\{(\w+)\}\}/g, (_, k) => ({ marca, icone: encodeURIComponent(marca), css: text(app, '.css'), motor: safe(motor), motor3d: safe(motor3d), app: text(app, '.js').replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--') })[k]);
 await mkdir('dist', { recursive: true }); await writeFile('dist/pastaviva.html', html);
 console.log(`dist/pastaviva.html ${(html.length / 1e6).toFixed(2)} MB, ${Object.keys(icons).length} ícones`);

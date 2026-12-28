@@ -4,8 +4,9 @@ import { Styles, declarations, TABLET, CELULAR } from './styles.js';
 import { Page, OLD_CSS, CSS_PATH, MOTOR_PATH, MOTOR3D_PATH, editHtml, viewHtml, rewrite, rewriteCss } from './page.js';
 import { GROUPS, BLANK, EXAMPLE, PRESETS, SCROLL_PRESETS, SCENES } from './blocks.js';
 import { ext } from './registro.js';
+import { PAPEIS, lerTema, temTema, separarFontes } from './temas.js';
 import './modulos.js';
-import { Versions, writeAll } from './edicao/versoes.js';
+import { Versions, writeAll, adopt } from './edicao/versoes.js';
 import icons from 'virtual:icons';
 
 const MOTOR = document.getElementById('rt-motor').textContent, MOTOR3D = document.getElementById('rt-motor3d').textContent;
@@ -101,7 +102,7 @@ function expand(root) {
 }
 const newId = () => { let id; do id = Math.random().toString(36).slice(2, 8); while (S.styles.rules.has(id)); return id; };
 function importPage(path, html) {
-  const p = new Page(path, html); expand(p.doc); p.syncHead(); S.folder.setText(path, p.html());
+  const p = new Page(path, html); expand(p.doc); if (temTema(S.styles)) p.doc.documentElement.setAttribute('data-tema', ''); p.syncHead(); S.folder.setText(path, p.html());
 }
 
 async function openPage(path) {
@@ -113,7 +114,7 @@ async function openPage(path) {
 }
 function commitPage() {
   if (!S.page || !S.dirtyPage) return;
-  finishText(); S.page.syncHead(); S.folder.setText(S.page.path, S.page.html()); S.dirtyPage = false;
+  finishText(); S.page.syncHead(); S.folder.setText(S.page.path, S.page.html()); S.dirtyPage = false; ext.commit.forEach((f) => f());
 }
 
 const save = guard(async () => {
@@ -127,6 +128,12 @@ const save = guard(async () => {
     if (S.dirtyStyles || (keep.size && !f.has(CSS_PATH))) f.setText(CSS_PATH, S.styles.text(keep));
     for (const [file, code] of [[MOTOR_PATH, MOTOR], [MOTOR3D_PATH, MOTOR3D]]) if (texts.some((t) => t.includes(file)) && (await f.text(file)) !== code) f.setText(file, code);
     S.dirtyStyles = false;
+    if (!f.handle && canPick) {
+      const handle = await showDirectoryPicker({ mode: 'readwrite', id: 'pastaviva' }); let cheia = false;
+      for await (const nome of handle.keys()) if (f.has(nome)) cheia = true;
+      if (cheia && !(await confirmBox('Essa pasta já tem um site', `A pasta ${handle.name} tem arquivos com os mesmos nomes. Gravar por cima deles? Os antigos ficam guardados no Histórico.`, 'Gravar por cima'))) return;
+      await adopt(f, S.versions, handle); await remember(handle);
+    }
     if (!f.handle) { await download(); return; }
     const { done, failed, stopped } = await writeAll(f, S.versions, confirmBox);
     if (failed.length) toast(`Não consegui gravar ${failed.map(([p]) => basename(p)).join(', ')}. Continua aqui como não salvo: ${failed[0][1].message}`, true);
@@ -220,18 +227,22 @@ async function refresh() {
   frame.contentWindow.scrollTo(0, y);
   await refreshCss(); mountScenes(); poses(); ext.frame.forEach((f) => f.refreshed?.());
 }
-async function refreshCss() { const t = await rewriteCss(S.folder, S.styles.text(), CSS_PATH, 'b'); const s = fdoc()?.getElementById('__pastaviva_css'); if (s) s.textContent = t; ext.frame.forEach((f) => f.css?.(t)); }
+async function refreshCss() {
+  const f = separarFontes(S.styles.text()), t = await rewriteCss(S.folder, f.css, CSS_PATH, 'b'), s = fdoc()?.getElementById('__pastaviva_css'), l = fdoc()?.getElementById('__pastaviva_fontes');
+  if (s) s.textContent = t; if (l && f.href && l.getAttribute('href') !== f.href) l.setAttribute('href', f.href);
+  ext.frame.forEach((x) => x.css?.(t, f.href));
+}
 
 const scenes = new Map();
 function mountScenes() {
   const live = new Set();
   for (const el of fdoc().querySelectorAll('[data-scene]')) {
-    const id = el.getAttribute('data-eid'), cfg = el.getAttribute('data-scene'); live.add(id);
+    const id = el.getAttribute('data-eid'), json = el.getAttribute('data-scene'), cfg = json + (json.includes('var(--tema-') ? JSON.stringify(lerTema(S.styles)?.cores) : ''); live.add(id);
     const old = scenes.get(id);
     if (old?.cfg === cfg) { old.scene.rehost(el); continue; }
     old?.scene.dispose();
     try {
-      const c = JSON.parse(cfg), path = resolve(S.page.path, c.model);
+      const c = JSON.parse(json), path = resolve(S.page.path, c.model);
       const go = () => { if (scenes.get(id)?.cfg === cfg && el.isConnected) return; const host = fdoc().querySelector(`[data-eid="${id}"]`); if (host) scenes.set(id, { cfg, scene: window.PastaViva3D.mount(host, { editor: true, resolve: (u) => S.folder.urlNow(resolve(S.page.path, u) || '') || u, progress: pinAt }) }); };
       scenes.delete(id);
       if (path && S.folder.has(path)) S.folder.url(path).then(go); else go();
@@ -444,7 +455,7 @@ const rel = (p) => relative(S.page.path, p);
 const imgTag = (p) => `<img src="${rel(p)}" alt="" s="display:block;max-width:100%;height:auto">`;
 const videoTag = (p) => `<video src="${rel(p)}" controls playsinline s="display:block;width:100%"></video>`;
 const addBlock = guard(async (b, spot) => {
-  const [, , html, kind] = b; let out = html;
+  const [, , html, kind] = b; let out = typeof html === 'function' ? await html() : html;
   const pick = { imagem: [IMAGE, 'image/*', 'imagem'], video: [VIDEO, 'video/*', 'vídeo'], modelo: [MODEL, '.glb,.gltf', 'modelo 3D'] }[kind];
   if (pick) {
     const p = await chooseFile(...pick); if (!p) return;
@@ -452,7 +463,7 @@ const addBlock = guard(async (b, spot) => {
   }
   await insertHtml(out, spot || autoSpot(kind));
 });
-function freshIds(node) { for (const el of [node, ...node.querySelectorAll('[data-e]')]) { const old = el.getAttribute('data-e'); if (old) { const id = newId(); S.styles.copy(old, id); el.setAttribute('data-e', id); S.dirtyStyles = true; } if (el.id) el.removeAttribute('id'); } return node; }
+function freshIds(node) { for (const el of [node, ...node.querySelectorAll('[data-e]')]) { const old = el.getAttribute('data-e'); if (old && !el.closest('[data-bloco]')) { const id = newId(); S.styles.copy(old, id); el.setAttribute('data-e', id); S.dirtyStyles = true; } if (el.id) el.removeAttribute('id'); } return node; }
 const okSel = () => S.sel && S.sel.localName !== 'body' && S.page.doc.body.contains(S.sel);
 const duplicate = () => okSel() && change(() => { const c = freshIds(S.sel.cloneNode(true)); S.sel.after(c); S.sel = c; });
 const removeSel = () => okSel() && change(() => { const n = S.sel.nextElementSibling || S.sel.previousElementSibling || S.sel.parentElement; S.sel.remove(); S.sel = n?.localName === 'script' ? null : n; });
@@ -545,7 +556,7 @@ function syncBar() {
   document.body.dataset.device = S.device;
   const dirty = isDirty();
   $('#bar').replaceChildren(
-    h('div.brand', 'PastaViva'),
+    h('div.brand', $('.marca').cloneNode(true), 'PastaViva'),
     h('div.group',
       h('button.folder', { type: 'button', title: 'Abrir outra pasta', onclick: openPicker }, icon('folder-open'), h('span', S.folder.name)),
       h('select', { 'aria-label': 'Página', onchange: (e) => (e.target.value === '+' ? (e.target.value = S.page.path, newPage()) : openPage(e.target.value)) }, pagesList().map((p) => h('option', { value: p, selected: p === S.page.path }, p)), h('option', { value: '+' }, 'Nova página…'))),
@@ -555,7 +566,7 @@ function syncBar() {
       iconBtn('Baixar ZIP do site', 'download', download),
       ...ext.bar.map((f) => f()),
       button(S.view ? 'Voltar a editar' : 'Visualizar', S.view ? 'pencil' : 'play', toggleView),
-      button(S.folder.handle ? 'Salvar' : 'Salvar ZIP', 'save', save, '.primary', { disabled: !dirty, title: 'Ctrl+S' })));
+      button(S.folder.handle ? 'Salvar' : canPick ? 'Salvar em pasta' : 'Salvar ZIP', 'save', save, '.primary', { disabled: !dirty, title: 'Ctrl+S' })));
   ext.touched.forEach((f) => f());
   document.title = `${dirty ? '● ' : ''}${S.folder.name} no PastaViva`;
 }
@@ -572,7 +583,7 @@ function renderLeft() {
   if (!same) p.replaceChildren();
   keepScroll(p, tabs(S.left, list.map((t) => [t.id, t.label]), (k) => { S.left = k; renderLeft(); }), h('div.scroll', body));
 }
-const addPanel = () => GROUPS.map(([g, list]) => h('section.blocks', h('h3', g), h('div.grid', list.map((b) => h('button', { type: 'button', draggable: true, title: 'Clique ou arraste para a página', onclick: () => addBlock(b), ondragstart: (e) => beginDrag(e, { block: b }), ondragend: endDrag }, icon(b[1]), h('span', b[0]))))));
+const addPanel = () => [ext.add.map((f) => f()), GROUPS.map(([g, list]) => h('section.blocks', h('h3', g), h('div.grid', list.map((b) => h('button', { type: 'button', draggable: true, title: 'Clique ou arraste para a página', onclick: () => addBlock(b), ondragstart: (e) => beginDrag(e, { block: b }), ondragend: endDrag }, icon(b[1]), h('span', b[0]))))))];
 let rows = [];
 const syncRows = () => rows.forEach((f) => f());
 function renderRight() {
@@ -619,18 +630,20 @@ const RAW = /^(opacity|z-index|font-weight|line-height|flex-grow|flex-shrink|ord
 function styleRow(el, label, prop, type, opts) {
   const dot = h('button.dot', { type: 'button', onclick: () => { setStyle(el, prop, ''); syncRows(); } });
   const put = (v) => { if (type === 'n' && /^-?[\d.]+$/.test(v) && !RAW.test(prop) && +v !== 0) v += 'px'; setStyle(el, prop, v); syncRows(); };
-  let ctl, get;
+  let ctl, get, pinta;
   if (type === 'c') { ctl = colorIn('', put); get = (v, c) => { const [a, t] = ctl.children; a.value = hex(v || c) || '#000000'; if (document.activeElement !== t) t.value = v; t.placeholder = c; }; }
   else if (type === 's') { ctl = selectIn('', [['', ''], ...opts], put); get = (v, c) => { if (v && ![...ctl.options].some((o) => o.value === v)) ctl.append(h('option', { value: v }, v)); ctl.value = v; ctl.options[0].textContent = opts.find(([k]) => k === c)?.[1] || 'Padrão'; }; }
   else if (type === 'seg') { ctl = h('span.seg-ctl', opts.map(([v, ic, n]) => iconBtn(n, ic, () => put(v), { value: v }))); get = (v, c) => [...ctl.children].forEach((b) => b.setAttribute('aria-pressed', String(b.value === (v || c)))); }
   else { ctl = textIn('', put, { onkeydown: (e) => { const d = { ArrowUp: 1, ArrowDown: -1 }[e.key], m = (e.target.value || e.target.placeholder).match(/^(-?[\d.]+)([a-z%]*)$/i); if (!d || type !== 'n' || !m) return; e.preventDefault(); const st = RAW.test(prop) && prop !== 'z-index' && prop !== 'font-weight' ? 0.05 : e.shiftKey ? 10 : 1; const v = +(+m[1] + d * st).toFixed(3) + m[2]; e.target.value = v; put(v); } }); get = (v, c) => { if (document.activeElement !== ctl || ctl.value !== v) ctl.value = v; ctl.placeholder = c; }; }
   const sync = () => {
     const f = found(el, prop), n = shown(el), c = n ? frame.contentWindow.getComputedStyle(n).getPropertyValue(prop) : '';
-    get(f?.value || '', c); const mine = f && f.from === bucket(); dot.dataset.from = f?.from || ''; dot.disabled = !mine;
-    dot.title = mine ? 'Limpar este valor' : f ? `Vem de: ${f.from === 'inline' ? 'página' : f.from === 'hover' ? 'ao passar o mouse' : DEVICES[f.from][0]}` : 'Sem valor próprio'; dot.setAttribute('aria-label', dot.title);
+    const doTema = /^var\(--tema-/.test(f?.value || ''); get(doTema ? '' : f?.value || '', c); if (type === 's' && doTema) ctl.options[0].textContent = 'Do tema'; pinta?.(f?.value || ''); const mine = f && f.from === bucket(); dot.dataset.from = f?.from || ''; dot.disabled = !mine;
+    dot.title = mine ? (doTema ? 'Segue o tema. Clique para limpar' : 'Limpar este valor') : f ? `Vem de: ${f.from === 'inline' ? 'página' : f.from === 'hover' ? 'ao passar o mouse' : DEVICES[f.from][0]}` : 'Sem valor próprio'; dot.setAttribute('aria-label', dot.title);
   };
+  const tema = type === 'c' && lerTema(S.styles), bolas = tema && h('span.cores-tema', { role: 'group', 'aria-label': 'Cores do tema' }, PAPEIS.map(([k, n]) => h('button', { type: 'button', value: k, title: `${n}, do tema`, 'aria-label': `${n}, do tema`, style: `background:${tema.cores[k]}`, onclick: () => put(`var(--tema-${k})`) })));
+  if (bolas) pinta = (v) => [...bolas.children].forEach((b) => b.setAttribute('aria-pressed', String(v.startsWith(`var(--tema-${b.value})`) || v.startsWith(`var(--tema-${b.value},`))));
   rows.push(sync); sync();
-  return h('div.srow', dot, h('span', label), ctl);
+  return h('div.srow', dot, h('span', label), ctl, bolas);
 }
 const GOOGLE = ['Archivo', 'Bricolage Grotesque', 'DM Sans', 'Fraunces', 'Inter', 'Lora', 'Manrope', 'Montserrat', 'Newsreader', 'Outfit', 'Playfair Display', 'Poppins', 'Rubik', 'Space Grotesk', 'Syne', 'Work Sans'];
 const FONTS = [['system-ui, sans-serif', 'Do sistema'], ['Georgia, serif', 'Georgia'], ['Arial, sans-serif', 'Arial'], ['monospace', 'Monoespaçada'], ...GOOGLE.map((f) => [`'${f}', sans-serif`, f])];

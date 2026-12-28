@@ -20,6 +20,7 @@ function firstDiff(a, b) {
 function describe(a, b) {
   if (a.html !== b.html) { const p = new DOMParser(), x = p.parseFromString(a.html, 'text/html'), y = p.parseFromString(b.html, 'text/html'), d = firstDiff(x.documentElement, y.documentElement); if (d) return d; }
   if (a.css !== b.css) {
+    if (JSON.parse(a.css)[1] !== JSON.parse(b.css)[1]) return 'Mudou o tema';
     const [x, y] = [a, b].map((s) => new Map(JSON.parse(s.css)[0])), doc = new DOMParser().parseFromString(b.html, 'text/html');
     for (const id of new Set([...x.keys(), ...y.keys()])) {
       const [m, n] = [x.get(id) || {}, y.get(id) || {}]; if (JSON.stringify(m) === JSON.stringify(n)) continue;

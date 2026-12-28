@@ -51,8 +51,9 @@ const rename = guard(async (p) => {
 const duplicatePage = guard(async (p) => {
   settle(); const pg = new Page(p, await S.folder.text(p)), to = S.folder.unused(p);
   // Estilos próprios: mudar a cópia não muda a página original.
+  // Blocos iguais em todas as páginas continuam dividindo o estilo.
   const ids = new Map();
-  for (const el of pg.doc.querySelectorAll('[data-e]')) { const old = el.getAttribute('data-e'); if (!ids.has(old)) { const id = newId(); S.styles.copy(old, id); ids.set(old, id); } el.setAttribute('data-e', ids.get(old)); }
+  for (const el of pg.doc.querySelectorAll('[data-e]')) { if (el.closest('[data-bloco]')) continue; const old = el.getAttribute('data-e'); if (!ids.has(old)) { const id = newId(); S.styles.copy(old, id); ids.set(old, id); } el.setAttribute('data-e', ids.get(old)); }
   if (pg.doc.title) pg.doc.title += ' (cópia)'; S.dirtyStyles = true; S.folder.setText(to, pg.html()); await openPage(to); toast(`Página copiada como ${to}`);
 });
 

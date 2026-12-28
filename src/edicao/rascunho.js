@@ -6,10 +6,12 @@ import { ext } from '../registro.js';
 import { when, dayOf } from './nomes.js';
 const LIMIT = 60e6;
 
-let timer, ready = null, waiting = Promise.resolve();
+let timer, last = null, ready = null, waiting = Promise.resolve();
 const key = (f) => 'rascunho:' + f.name;
 async function store() {
   const f = S.folder; if (!f || ready !== f) return;
+  // O site pode ter ganhado o nome da pasta em que foi salvo.
+  if (last?.f === f && last.k !== key(f)) await kvDelete(last.k); last = { f, k: key(f) };
   if (!isDirty()) return kvDelete(key(f));
   if (S.saving) return;
   const files = {}; let total = 0;

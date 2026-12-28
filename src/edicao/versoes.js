@@ -103,6 +103,14 @@ export class Versions {
   async forget(item) { this.dropped.add(item.id); this.trash = this.trash.filter((x) => x !== item && x.id !== item.id); await this.persist(); await this.discard('lixeira-' + item.id); }
 }
 
+/** Um site que estava só na memória passa a morar em uma pasta. O que já existe nela entra no site, para ser copiado antes de qualquer troca. */
+export async function adopt(folder, versions, handle) {
+  for (const e of folder.files.values()) e.dirty = true;
+  const mem = versions.mem; versions.mem = new Map(); folder.handle = handle; folder.name = handle.name;
+  await folder.scan(); await folder.loadTexts();
+  for (const [name, blob] of mem) if (name !== 'indice.json') await versions.store(name, blob);
+}
+
 /** Grava as mudanças. Cada arquivo só é tocado depois da cópia, e uma falha não impede os outros. */
 export async function writeAll(folder, versions, ask) {
   const targets = [], failed = [];

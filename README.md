@@ -22,4 +22,8 @@ Ao salvar, cada arquivo só é trocado depois de copiado para `versoes/`. Apagar
 | `src/fs.js` | Leitura e gravação da pasta, ZIP |
 | `src/styles.js` | Estilos por elemento e aparelho |
 | `src/blocks.js` | Blocos, movimentos prontos e site de exemplo |
+| `src/temas.js`, `src/tema-painel.js`, `src/cor.js` | Tema do site inteiro. Fica em uma `@layer tema` no começo de `estilos.css`; use `var(--tema-…, reserva)` em blocos novos |
+| `src/modelos.js`, `src/modelos/` | Modelos de site, um por arquivo, com a escrita curta de `base.js` |
+| `src/meus-blocos.js`, `src/pacote.js` | Blocos guardados e blocos iguais em todas as páginas |
+| `src/inicio.js` | Tela inicial |
 | `src/motor.js`, `src/motor3d.js` | Vão junto com o site publicado |
