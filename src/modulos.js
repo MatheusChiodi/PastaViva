@@ -7,4 +7,4 @@ import './barra.js';
 import './aparelhos.js';
 import './linha.js';
 import './efeitos.js';
-export {};
+import './edicao/index.js';
