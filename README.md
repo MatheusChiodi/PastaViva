@@ -6,12 +6,15 @@ Editor visual de sites que abre uma pasta do computador e grava nela. Funciona n
 - `CHROME=/caminho/do/chrome npm test` roda os testes em um navegador real. `ONLY=pasta` roda um só. Os testes ficam em `test/casos/`, um arquivo por funcionalidade.
 - O envio para `main` publica na Vercel. `dist/` não vai para o repositório.
 
-Na pasta do site, o editor cria `pastaviva/`: `estilos.css` (estilos por aparelho), `motor.js` (animações), `motor-3d.js` (three.js) e `originais/` (cópia de cada arquivo antes da primeira gravação).
+Na pasta do site, o editor cria `pastaviva/`: `estilos.css` (estilos por aparelho), `motor.js` (animações), `motor-3d.js` (three.js), `originais/` (cópia de cada arquivo antes da primeira gravação) e `versoes/` (histórico e lixeira, fora do ZIP e ignorados pelo Git).
+
+Ao salvar, cada arquivo só é trocado depois de copiado para `versoes/`. Apagar e renomear só mexem no disco ao salvar, e o apagado vai para a lixeira. O que ainda não foi salvo fica em um rascunho no navegador.
 
 | Arquivo | O que faz |
 | --- | --- |
 | `src/registro.js`, `src/modulos.js` | Encaixe de funcionalidades novas, uma por arquivo |
 | `src/main.js` | Tela, seleção, painéis, salvar |
+| `src/edicao/` | Busca (Ctrl+K), camadas, seleção múltipla, guias, páginas e imagens, histórico e rascunho |
 | `src/page.js` | HTML de edição e de visualização |
 | `src/fs.js` | Leitura e gravação da pasta, ZIP |
 | `src/styles.js` | Estilos por elemento e aparelho |

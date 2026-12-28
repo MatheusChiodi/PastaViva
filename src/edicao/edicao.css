@@ -39,5 +39,6 @@ dialog.history{width:96vw;height:92vh;max-width:none;max-height:none;padding:0;o
 .none{position:absolute;inset:0;display:grid;place-content:center;color:#fff;font-size:16px;text-align:center;padding:30px;margin:0;pointer-events:none}.none:empty{display:none}
 .vfoot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px;min-height:56px;color:#fff}.vfoot button,.vfoot select{color:var(--ink);width:auto}.vfoot .primary{background:#fff;border-color:#fff;color:var(--mat2)}.vfoot .primary:hover:not(:disabled){background:#dfeae6}.grow{flex:1}
 @media (max-width:760px){dialog.history[open]{grid-template:minmax(0,38%) minmax(0,1fr)/minmax(0,1fr)}.vside{border-right:0;border-bottom:1px solid var(--line)}}
-@media (max-width:1400px){.find span:last-child{display:none}.find{width:30px;padding:0}}
+#bar button{white-space:nowrap}
+@media (max-width:1640px){.find span:last-child{display:none}.find{width:30px;padding:0}}
 #sel.low [data-d=s],#sel.low [data-d=se]{display:none}

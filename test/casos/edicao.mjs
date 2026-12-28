@@ -1,7 +1,7 @@
 // Edição do dia a dia: busca, seleção, estilos, guias, arquivos, histórico e segurança ao salvar.
 const page = (body, head = '') => `<!DOCTYPE html><html><head><title>T</title><meta charset="utf-8"><style>body{margin:0;font:16px sans-serif}${head}</style></head><body>${body}</body></html>`;
 const three = page('<h1>Um</h1><p id="p1">Primeiro</p><p id="p2">Segundo</p><section><h2>Dentro</h2><p id="p3">Terceiro</p></section>');
-export default ({ F, css, read, openSite, ok, test, PNG, shots, site }) => {
+export default ({ F, css, read, openSite, ok, test, shots, site }) => {
 const key = async (p, k, ms = 250) => { await p.keyboard.press(k); await p.waitForTimeout(ms); };
 const kids = (p, s = 'body') => F(p).locator(s).evaluate((b) => [...b.children].map((c) => c.id || c.localName).join());
 const names = (p, dir) => p.evaluate(async (dir) => { try { let d = disk.dir; for (const x of dir.split('/')) d = await d.getDirectoryHandle(x); const o = []; for await (const k of d.keys()) o.push(k); return o; } catch { return []; } }, dir);
@@ -32,8 +32,6 @@ test('selecao', async (p) => {
   await key(p, 'Control+Shift+g'); ok('desfazer a caixa', (await kids(p)) === 'p1,p2,h1,section');
   await key(p, 'Control+d'); ok('duplicar vários', (await F(p).locator('body > p').count()) === 4);
   await key(p, 'Delete'); ok('remover vários', (await F(p).locator('body > p').count()) === 2);
-  const b = await p.locator('#frame').boundingBox(), h = await F(p).locator('h1').boundingBox(), a = await P('p1').boundingBox();
-  await p.mouse.move(b.x + b.width - 3, h.y - 1); await p.mouse.move(b.x + b.width - 1, h.y + h.height + 60); await p.waitForTimeout(50); void a;
   await F(p).locator('h2').click(); await key(p, 'ArrowDown'); ok('setas andam pelos elementos', (await p.evaluate(() => __pastaviva.sel.id)) === 'p3');
   await key(p, 'ArrowLeft'); ok('seta esquerda sai', (await p.evaluate(() => __pastaviva.sel.localName)) === 'section');
 });
@@ -115,7 +113,7 @@ test('historico', async (p) => {
   await key(p, 'Control+h', 700); await p.locator('.vlist .vitem').last().click(); await p.waitForTimeout(500); await p.click('text=Voltar para esta versão'); await p.waitForTimeout(500); ok('volta ao original', (await css(F(p).locator('h1'), 'font-size')) === '32px'); await saved(p);
   ok('versões fora do ZIP e da lista', !(await p.evaluate(() => __pastaviva.folder.list().some((x) => x.includes('versoes')))));
   await F(p).locator('h1').click(); await palette(p, 'cor azul'); await key(p, 'Enter'); await F(p).locator('#p1').click(); await key(p, 'Delete'); await key(p, 'Control+h', 500); await p.click('.history >> text=Agora há pouco'); await p.waitForTimeout(600);
-  const steps = await p.locator('.vlist').innerText(); ok('descreve os passos', steps.includes('Mudou cor do texto em Título 1') && steps.includes('Ao abrir a página'), steps); await p.screenshot({ path: `${shots}/historico-passos.png` });
+  const steps = await p.locator('.vlist').innerText(); ok('descreve os passos', steps.includes('Mudou cor do texto em Título 1') && steps.includes('Ao abrir a página') && steps.includes('Removeu Texto'), steps); await p.screenshot({ path: `${shots}/historico-passos.png` });
   await p.locator('.vlist .vitem', { hasText: 'Mudou cor' }).click(); await p.waitForTimeout(400); await p.click('text=Voltar para este ponto'); await F(p).locator('#p1').waitFor(); ok('volta a um passo', (await css(F(p).locator('h1'), 'color')) === 'rgb(37, 99, 235)');
   await key(p, 'Control+y', 500); ok('refazer segue funcionando', (await F(p).locator('#p1').count()) === 0);
 });
@@ -138,5 +136,4 @@ test('seguranca', async (p) => {
   await p.evaluate(async () => { const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('loja'); window.showDirectoryPicker = async () => dir; }); await p.click('#open'); await p.locator('dialog >> text=Recuperar').last().click(); await p.waitForSelector('.ready #bar select'); await F(p).locator('h1').waitFor(); await p.waitForTimeout(300);
   ok('recupera o que não foi salvo', (await css(F(p).locator('h1'), 'font-size')) === '77px'); ok('fica como não salvo', !(await p.locator('#bar .primary').isDisabled()));
 });
-void PNG;
 };

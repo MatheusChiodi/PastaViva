@@ -77,28 +77,28 @@ export const openHistory = guard(async (tab = 'versoes') => {
     head.replaceChildren(h('div.tabs', { role: 'tablist' }, [['versoes', 'Versões'], ['sessao', 'Agora há pouco'], ['lixeira', 'Lixeira']].map(([k, n]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(renderedTab === k), onclick: () => { renderedTab = k; sel = null; job++; paint(); } }, n))),
       ...(renderedTab === 'versoes' ? [button('Guardar versão com nome', 'bookmark-plus', mark, '.wide')] : []));
     paintList(); foot.replaceChildren(); view.hidden = true;
-    const first = renderedTab === 'versoes' ? V.list.at(-1) : renderedTab === 'sessao' && steps.length > 1 ? stepItems()[0] : null;
+    const first = renderedTab === 'versoes' ? V.list.at(-1) : renderedTab === 'sessao' && steps.length > 1 ? stepItems()[1] : null;
     empty.textContent = first ? '' : { versoes: 'Quando você salvar, cada versão aparece aqui, com a página para comparar.', sessao: 'Os passos que você fizer nesta página aparecem aqui.', lixeira: V.trash.length ? 'Escolha um arquivo para trazer de volta.' : 'Nada foi apagado. O que você apagar fica guardado aqui.' }[renderedTab];
     if (first) go(first);
   }
-  const stepItems = () => (items ??= steps.map((state, i) => ({ state, i, t: i ? steps[i - 1].t : state.t, name: i ? describe(steps[i - 1], state) : 'Ao abrir a página' })).slice(0, -1).reverse().slice(0, 60));
+  const stepItems = () => (items ??= steps.map((state, i) => ({ state, i, t: i ? steps[i - 1].t : state.t, name: i ? describe(steps[i - 1], state) : 'Ao abrir a página' })).reverse().slice(0, 60));
   function paintList() {
     if (renderedTab === 'lixeira') return list.replaceChildren(...[...V.trash].reverse().map((x) => h('div.vitem', h('div', h('strong', x.p), h('small', `${dayOf(x.t)}, ${when(x.t)}, ${size(x.n)}`)), iconBtn('Trazer de volta', 'undo-2', () => bringBack(x)), iconBtn('Apagar de vez', 'trash-2', () => destroy(x)))));
     const src = renderedTab === 'versoes' ? [...V.list].reverse() : stepItems(), out = []; let day = null;
     for (const x of src) {
       if (renderedTab === 'versoes' && dayOf(x.t) !== day) out.push(h('h3', (day = dayOf(x.t))));
       const changed = x.mudou?.filter((p) => p !== CSS_PATH) || [], sub = x.arquivos ? (x === V.list[0] ? '' : changed.length ? changed.slice(0, 2).join(', ') + (changed.length > 2 ? ` e mais ${changed.length - 2}` : '') : x.mudou?.length ? 'só estilos' : '') : '';
-      out.push(h('button.vitem', { type: 'button', 'aria-pressed': String(sel === x), onclick: () => go(x) }, h('div', h('strong', x.nome || x.name || KIND[x.tipo] || 'Salvo'), h('small', [when(x.t), sub].filter(Boolean).join(', '))), x.nome && icon('bookmark')));
+      out.push(h('button.vitem', { type: 'button', 'aria-pressed': String(sel === x), onclick: () => go(x) }, h('div', h('strong', x.nome || x.name || KIND[x.tipo] || 'Salvo'), h('small', [x.i != null && x.i === steps.length - 1 ? 'como está agora' : when(x.t), sub].filter(Boolean).join(', '))), x.nome && icon('bookmark')));
     }
     list.replaceChildren(...out);
   }
   function paintFoot() {
     const v = sel; if (!v) return; const pages = v.arquivos ? pagesOf(v) : [];
     foot.replaceChildren(...[pages.length > 1 && h('select', { 'aria-label': 'Página', onchange: (e) => { page = e.target.value; go(v); } }, pages.map((p) => h('option', { value: p, selected: p === page }, p))),
-      h('label.check', h('input', { type: 'checkbox', checked: compare, onchange: (e) => { compare = e.target.checked; divide(); } }), 'Comparar com agora'), h('span.grow'),
+      h('label.check', h('input', { type: 'checkbox', checked: compare, onchange: (e) => { compare = e.target.checked; divide(); } }), 'Comparar com agora'), h('span.grow', now.html.includes('data-scene') && h('small', 'Cenas 3D não aparecem nesta comparação.')),
       v.arquivos && button(v.nome ? 'Mudar nome' : 'Dar um nome', null, () => naming(v)),
       v.arquivos && pages.length > 1 && button('Voltar só esta página', null, () => restore(v, page)),
-      button(v.arquivos ? 'Voltar para esta versão' : 'Voltar para este ponto', 'history', () => (v.arquivos ? restore(v) : (d.close(), jumpTo(v.i))), '.primary')].filter(Boolean));
+      (v.arquivos || v.i < steps.length - 1) && button(v.arquivos ? 'Voltar para esta versão' : 'Voltar para este ponto', 'history', () => (v.arquivos ? restore(v) : (d.close(), jumpTo(v.i))), '.primary')].filter(Boolean));
   }
   const naming = guard(async (v) => { const n = await prompt('Nome da versão', 'Versões com nome nunca são descartadas', v.nome || '', 'Guardar nome'); if (n == null) return; if (n) v.nome = n; else delete v.nome; await V.persist(); paintList(); paintFoot(); });
   async function mark() { if (await saveMark()) { items = null; paint(); } }
