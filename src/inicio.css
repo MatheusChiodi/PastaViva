@@ -1,0 +1,19 @@
+/* A pasta ocupa a base da tela; as folhas saem de trás dela. */
+#welcome{height:100%;overflow:hidden;display:grid;grid-template-rows:minmax(0,1fr) auto;padding:0;color:var(--tinta-pasta);background-color:var(--mat);background-image:linear-gradient(rgba(255,255,255,.1) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.1) 1px,transparent 1px),linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:100px 100px,100px 100px,20px 20px,20px 20px}
+#folhas{position:relative;display:flex;justify-content:center;align-items:flex-end;padding:0 3vw;min-height:0;perspective:1400px}
+#welcome .folha{--p:calc(var(--i) - (var(--n) - 1)/2);position:relative;flex:0 1 214px;min-width:0;height:min(88%,560px);margin:0 -1.1vw -40px;padding:0;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);gap:0;align-items:stretch;justify-items:stretch;border:0;border-radius:8px 8px 0 0;overflow:hidden;background:#fff;color:var(--ink);text-align:left;box-shadow:0 0 0 1px rgba(8,40,31,.16),0 14px 34px rgba(6,32,25,.34);transform:translateY(calc(34px + var(--p)*var(--p)*5px)) rotate(calc(var(--p)*1.6deg));transition:transform .32s cubic-bezier(.3,1.4,.5,1);animation:sair .7s cubic-bezier(.25,1.2,.4,1) backwards;animation-delay:calc(var(--i)*45ms)}
+#welcome .folha:hover,#welcome .folha:focus-visible{transform:translateY(0) rotate(0) scale(1.06);z-index:3}
+@keyframes sair{from{transform:translateY(110%) rotate(0)}}
+.folha-nome{display:grid;padding:8px 12px 9px;line-height:1.25;min-width:0}.folha-nome strong{font-size:14px}.folha-nome span{font-size:12px;font-weight:400;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#welcome .pasta{position:relative;z-index:4;max-width:none;background:var(--pasta);padding:clamp(28px,4.6vh,56px) clamp(22px,6vw,96px) clamp(26px,4.6vh,52px);display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:20px clamp(32px,6vw,110px);align-items:end;box-shadow:0 -10px 34px rgba(6,32,25,.28);transform-origin:50% 100%;transition:transform .3s}
+#welcome .pasta:has(#open:hover){transform:perspective(1500px) rotateX(-7deg)}
+.aba{position:absolute;left:clamp(22px,6vw,96px);bottom:calc(100% - 1px);height:40px;padding:0 26px 0 22px;display:flex;align-items:center;gap:9px;background:var(--pasta);border-radius:12px 12px 0 0;font-weight:760;font-stretch:118%;font-size:18px;letter-spacing:-.01em}
+#welcome h1{font-size:clamp(40px,6.3vw,104px);line-height:.9;font-stretch:125%;font-weight:780;letter-spacing:-.045em;margin:0;text-wrap:balance}
+#welcome p{font-size:16px;line-height:1.5;margin:0 0 18px;max-width:46ch}#welcome .go{display:flex;flex-wrap:wrap;gap:8px}
+#welcome .go button{min-height:48px;padding:0 20px;font-size:16px;font-weight:620;border:2px solid var(--tinta-pasta);background:transparent;color:var(--tinta-pasta);border-radius:8px}#welcome .go button:hover{background:rgba(16,56,45,.12)}
+#welcome #open{background:var(--tinta-pasta);color:var(--pasta)}#welcome #open:hover{background:#06241b}
+#welcome #support{font-size:14px;margin:14px 0 0}
+#welcome :focus-visible{outline:3px solid var(--tinta-pasta);outline-offset:3px}
+@media (max-width:900px){#folhas{justify-content:flex-start;overflow-x:auto;overflow-y:hidden;padding:20px 24px 0;scrollbar-width:none}#welcome .folha{flex:0 0 158px;margin:0 -7px -24px;height:92%}#welcome .pasta{grid-template-columns:1fr;align-items:start}#welcome .aba{height:34px;font-size:16px}#welcome h1{font-size:clamp(36px,11vw,72px)}}
+@media (max-height:560px){#welcome{overflow:auto;grid-template-rows:220px auto}}
+@media (prefers-reduced-motion:reduce){#welcome .folha{animation:none}#welcome .pasta:has(#open:hover){transform:none}}
