@@ -157,7 +157,7 @@ export const KEYS = [
   ['Selecionar', [['Ctrl ou Shift clique', 'Somar à seleção'], ['Arrastar na página', 'Selecionar por área'], ['Ctrl A', 'Selecionar os vizinhos'], ['↑ ↓', 'Elemento de cima ou de baixo'], ['← →', 'O de fora ou o de dentro'], ['Esc', 'Selecionar o que está em volta']]],
   ['Mudar', [['Enter', 'Editar o texto'], ['Ctrl C, X, V', 'Copiar, recortar, colar'], ['Ctrl D', 'Duplicar'], ['Delete', 'Remover'], ['Alt ↑ ↓', 'Mover na página'], ['Ctrl G', 'Juntar em uma caixa'], ['Ctrl Shift G', 'Desfazer a caixa'], ['Ctrl Alt C, V', 'Copiar e colar estilo'], ['Ctrl Shift H', 'Mostrar ou esconder']]],
   ['Medir', [['Segurar Alt', 'Distância até outro elemento'], ['Setas', 'Mover 1 px o que tem posição livre'], ['Shift setas', 'Mover 10 px'], ['Ctrl ao arrastar', 'Soltar sem encaixar nas guias']]],
-  ['Site', [['Ctrl S', 'Salvar'], ['Ctrl Z, Y', 'Desfazer, refazer'], ['Ctrl Enter', 'Visualizar'], ['Alt 1, 2, 3', 'PC, tablet, celular']]],
+  ['Site', [['Ctrl S', 'Salvar'], ['Ctrl Z, Y', 'Desfazer, refazer'], ['Ctrl Enter', 'Visualizar'], ['Alt 1, 2, 3', 'PC, tablet, celular'], ['T', 'Linha do tempo'], ['Espaço', 'Tocar, com a linha do tempo aberta']]],
 ];
 const walk = (k) => {
   const el = S.sel, skip = (x, d) => { while (x && ['script', 'style', 'br'].includes(x.localName)) x = d < 0 ? x.previousElementSibling : x.nextElementSibling; return x; };

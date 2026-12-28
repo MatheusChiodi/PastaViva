@@ -104,3 +104,5 @@ ext.keys.unshift((e) => {
   const st = e.shiftKey ? 10 : 1, [x, y] = offset(S.sel), [dx, dy] = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[e.key];
   e.preventDefault(); put(S.sel, x + dx, y + dy, 'arrastar'); syncRows(); return true;
 });
+// Em elementos baixinhos, as alças de altura cobririam o próprio texto e atrapalhariam os dois cliques.
+ext.rendered.push(() => { const r = S.sel && rectOf(S.sel); document.getElementById('sel').classList.toggle('low', !!r && r.height * S.scale < 26); });

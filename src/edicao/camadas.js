@@ -58,7 +58,7 @@ ext.left.push({ id: 'layers', label: 'Camadas', order: 2, render() {
   for (const x of selection()) for (let p = x.parentElement; p; p = p.parentElement) S.open.add(p);
   S.open.add(S.page.doc.body);
   const active = document.activeElement === search, focus = list.contains(document.activeElement) && !renaming; list.replaceChildren(...rows());
-  if (active) requestAnimationFrame(() => search.focus()); else if (focus) requestAnimationFrame(() => $('.layer[tabindex="0"]', list)?.focus({ preventScroll: true }));
+  if (active) requestAnimationFrame(() => search.focus()); else if (focus) requestAnimationFrame(() => renaming || $('.layer[tabindex="0"]', list)?.focus({ preventScroll: true }));
   return [h('div.finder', search, iconBtn('Expandir tudo', 'unfold-vertical', () => { for (const x of S.page.doc.body.querySelectorAll('*')) if (kidsOf(x).length) S.open.add(x); renderLeft(); }), iconBtn('Recolher tudo', 'fold-vertical', () => { S.open.clear(); S.open.add(S.page.doc.body); list.replaceChildren(...rows()); })), list];
 } });
 // Ao escolher algo na página, a camada correspondente fica à vista.

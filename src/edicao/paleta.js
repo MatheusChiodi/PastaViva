@@ -1,5 +1,5 @@
 // Ctrl+K: uma busca só para ações, elementos, páginas, blocos e estilos ("tamanho 40", "fundo azul").
-import { S, $, h, icon, dialog, guard, select, selection, setStyle, syncRows, renderRight, nameOf, addBlock, openPage, pagesList, newPage, editFile, save, download, undo, redo, toggleView, setWidth, openPicker, startText, canType, shown, iconBtn } from '../main.js';
+import { S, $, h, icon, dialog, guard, select, selection, setStyle, syncRows, renderRight, nameOf, addBlock, openPage, pagesList, newPage, editFile, save, download, undo, redo, toggleView, setWidth, openPicker, startText, canType, shown } from '../main.js';
 import { GROUPS } from '../blocks.js';
 import { TEXT, IMAGE, basename } from '../fs.js';
 import { ext } from '../registro.js';
@@ -107,7 +107,7 @@ export const openPalette = guard(async () => {
   box = h('dialog.palette', { 'aria-label': 'Buscar', onclose: () => { box.remove(); box = null; }, onclick: (e) => { if (e.target === box) box.close(); } }, h('div.pal-top', icon('search'), input, h('kbd', 'Esc')), list);
   document.body.append(box); fill(); box.showModal(); input.focus();
 });
-ext.bar.unshift(() => iconBtn('Buscar (Ctrl+K)', 'search', openPalette));
+ext.bar.unshift(() => h('button.find', { type: 'button', title: 'Buscar ações, elementos e estilos (Ctrl+K)', onclick: openPalette }, icon('search'), h('span', 'Buscar')));
 ext.keys.unshift((e) => {
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); return true; }
   if (e.key === '?' && !/^(input|textarea|select)$/.test(e.target.localName)) { e.preventDefault(); showKeys(); return true; }
