@@ -176,7 +176,9 @@ export function buildStudio(c, scene, opts = {}) {
 
 export function mount(el, opts = {}) {
   let host = el;
-  const c = JSON.parse(el.getAttribute('data-scene') || '{}');
+  // Cores escritas como var(--tema-…) acompanham o tema do site.
+  const own = el.ownerDocument.defaultView.getComputedStyle(el);
+  const c = JSON.parse(el.getAttribute('data-scene') || '{}', (k, v) => (typeof v === 'string' && v.startsWith('var(--') ? own.getPropertyValue(v.slice(4, -1).split(',')[0]).trim() || '#888888' : v));
   const s = c.scroll || {};
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches && !opts.editor;
   const canvas = host.ownerDocument.createElement('canvas');

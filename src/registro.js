@@ -3,6 +3,10 @@
 export const ext = {
   /** Abas da esquerda: { id, label, order, render() => nós } */
   left: [],
+  /** Partes no começo da aba Adicionar: () => nós */
+  add: [],
+  /** Depois de passar a página aberta para a pasta: () => void */
+  commit: [],
   /** Botões da barra de cima: () => nó ou null */
   bar: [],
   /** Botões da barra flutuante do elemento: (el) => nó ou null */

@@ -184,7 +184,9 @@ export class Folder {
 
 // Última pasta aberta, guardada no próprio navegador.
 const db = () => new Promise((ok, no) => { const r = indexedDB.open('pastaviva', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-export async function remember(handle) { try { (await db()).transaction('kv', 'readwrite').objectStore('kv').put(handle, 'last'); } catch { /* navegador sem suporte */ } }
-export async function recall() {
-  try { const d = await db(); return await new Promise((ok) => { const r = d.transaction('kv').objectStore('kv').get('last'); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); }); } catch { return null; }
+export async function guardar(chave, valor) { const d = await db(); return new Promise((ok, no) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(valor, chave); t.oncomplete = () => ok(); t.onerror = t.onabort = () => no(t.error); }); }
+export async function buscar(chave) {
+  try { const d = await db(); return await new Promise((ok) => { const r = d.transaction('kv').objectStore('kv').get(chave); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); }); } catch { return null; }
 }
+export const remember = (handle) => guardar('last', handle).catch(() => { /* navegador sem suporte */ });
+export const recall = () => buscar('last');

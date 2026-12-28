@@ -1,0 +1,12 @@
+.mini{display:block;position:relative;overflow:hidden;background:var(--panel)}.mini iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;pointer-events:none;background:#fff}
+dialog.galeria,dialog.previa{width:min(1240px,95vw);max-width:none;height:92vh;max-height:none;padding:0;overflow:hidden}
+.galeria[open],.previa[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
+.galeria>header,.previa>header{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 20px;border-bottom:1px solid var(--line)}.galeria h2,.previa h2{margin:0}.previa header>div:first-child{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}.previa header span{color:var(--soft)}.previa [aria-pressed=true]{background:var(--on);border-color:var(--mat)}
+.grade{overflow:auto;padding:22px;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:26px 20px;align-content:start}
+.cartao{display:grid;gap:2px;padding:0;border:0;background:none;text-align:left;justify-items:start}.cartao .mini{width:100%;height:250px;margin-bottom:8px;border-radius:8px;box-shadow:0 0 0 1px var(--line);transition:box-shadow .15s}.cartao:hover .mini,.cartao:focus-visible .mini{box-shadow:0 0 0 3px var(--mat)}.cartao strong{font-size:15px}.cartao>span:last-child{color:var(--soft);font-size:12px}
+.palco{position:relative;overflow:hidden;background:var(--mat)}.palco iframe{position:absolute;left:50%;top:0;border:0;background:#fff;transform-origin:50% 0}
+.comece{margin-top:12px;padding:14px;border-radius:10px;background:var(--pasta);color:var(--tinta-pasta)}.comece p{margin:0 0 10px}.comece button{width:100%}.comece.leve{padding:0;background:none}
+.meus .grid button{height:auto;padding:0 0 7px;overflow:hidden}.meus .mini{width:100%;height:78px}.meu{position:relative}.meu>button:first-child{width:100%}.meu .ib{position:absolute;right:3px;top:3px;width:26px;height:26px!important;min-height:26px;padding:0!important;opacity:0}.meu:hover .ib,.meu .ib:focus-visible{opacity:1}
+.meus-acoes{display:flex;gap:6px;margin-top:8px}.meus-acoes button{flex:1;padding:0 6px;font-size:12px}
+.meus h3{display:flex;justify-content:space-between}
+@media (max-width:640px){.previa>header{flex-wrap:wrap}}
