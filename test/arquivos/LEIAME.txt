@@ -1,0 +1,1 @@
+macaco-draco.glb: Suzanne, do pacote @pmndrs/assets (CC0), comprimida com Draco.

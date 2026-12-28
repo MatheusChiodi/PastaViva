@@ -1,3 +1,4 @@
+import { SCENES3D } from './estudio-dados.js';
 // Blocos prontos. s, t, m e h são os estilos de PC, tablet, celular e "ao passar o mouse".
 const j = (o) => JSON.stringify(o).replace(/&/g, '&amp;').replace(/'/g, '&#39;');
 const wrap = 'max-width:1120px;margin-left:auto;margin-right:auto';
@@ -39,6 +40,9 @@ export const SCROLL_PRESETS = {
 const step = (from, to, first, last) => j([{ on: 'scroll', range: 'passagem', from, to, frames: [
   first ? { at: 0, o: 1, y: '0' } : { at: 0, o: 0, y: '60' }, { at: 25, o: 1, y: '0' }, { at: 75, o: 1, y: '0' }, last ? { at: 100, o: 1, y: '0' } : { at: 100, o: 0, y: '-60' }] }]);
 
+/** Cena do estúdio presa na tela, com textos que trocam enquanto a câmera anda. */
+const travel = (c, bg, ink, words) => `<section data-pin="300" s="height:100vh;position:relative;overflow:hidden;background-color:${bg};color:${ink}"><div data-scene='${j(c)}' s="position:absolute;top:0px;right:0px;bottom:0px;left:0px"></div>${words.map((t, i) => `<div s="position:absolute;right:0px;bottom:0px;left:0px;padding-left:6vw;padding-right:6vw;padding-bottom:8vh" data-motion='${step([0, 34, 67][i], [33, 66, 100][i], i === 0, i === 2)}'><h2 s="font-size:52px;line-height:1.05;max-width:14ch;margin-top:0px;margin-bottom:0px" m="font-size:32px">${t}</h2></div>`).join('')}</section>`;
+
 export const SCENES = {
   esfera: 'Esfera', cubo: 'Cubo', anel: 'Anel', no: 'Nó', cristal: 'Cristal', cone: 'Cone', capsula: 'Cápsula',
   liquido: 'Líquido', planeta: 'Planeta', particulas: 'Partículas', ondas: 'Ondas', modelo: 'Modelo (.glb)', codigo: 'Código próprio',
@@ -76,13 +80,17 @@ export const GROUPS = [
     ['Palavras no scroll', 'whole-word', `<section s="${sec}" m="${secM}"><p s="${wrap};font-size:48px;line-height:1.25;font-weight:600" m="font-size:28px" data-motion='${j([{ on: 'scroll', range: 'entrada', split: 'palavras', frames: [{ at: 0, o: 0.12 }, { at: 100, o: 1 }] }])}'>Cada palavra acende conforme a pessoa rola a página, no ritmo da leitura.</p></section>`, 'section'],
   ]],
   ['3D com three.js', [
+    ['Título em 3D', 'type', scene(SCENES3D.titulo[1], 560)],
+    ['Vitrine 3D', 'orbit', travel(SCENES3D.vitrine[1], '#efe9e1', '#2a2420', ['Mostre o produto de frente', 'Dê a volta em torno dele', 'E termine com o detalhe de cima']), 'section'],
+    ['Túnel de luz', 'aperture', travel(SCENES3D.tunel[1], '#0b0618', '#ffffff', ['Entre na cena', 'A câmera avança com a rolagem', 'Até o fim do caminho']), 'section'],
+    ['Formas em órbita', 'atom', scene(SCENES3D.orbita[1], 560)],
     ['Forma 3D', 'box', scene({ type: 'no', material: 'metal', color: '#e8a33d', spin: 0.4, mouse: true })],
     ['Líquido', 'droplet', scene({ type: 'liquido', material: 'metal', color: '#d6457a', spin: 0.2, mouse: true })],
     ['Planeta', 'globe', scene({ type: 'planeta', color: '#d8cdb8', color2: '#7a6a80', spin: 0.12, light: 50 })],
     ['Partículas', 'sparkles', scene({ type: 'particulas', color: '#2f6f73', spin: 0.05, mouse: true })],
     ['Ondas', 'waves', scene({ type: 'ondas', color: '#2f6bff', spin: 0 })],
     ['3D no scroll', 'orbit', `<section data-pin="200" s="height:100vh;background-color:#dfe7f2;position:relative"><div data-scene='${j({ type: 'cristal', material: 'vidro', color: '#8fb2ff', spin: 0, scroll: { on: true, range: 'passagem', rot: 360, zoom: 1.8 } })}' s="position:absolute;top:0px;right:0px;bottom:0px;left:0px"></div></section>`, 'section'],
-    ['Modelo .glb', 'package', scene({ type: 'modelo', model: '', spin: 0.3, mouse: true }), 'modelo'],
+    ['Modelo .glb', 'package', '', 'modelo'],
     ['Código three.js', 'braces', `<div data-scene='${j({ type: 'codigo', spin: 0 })}' s="width:100%;height:420px" m="height:300px"><script type="text/pastaviva-cena">
 // THREE, scene, camera, renderer e grupo já existem.
 const cubo = new THREE.Mesh(

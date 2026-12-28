@@ -3,7 +3,6 @@
 import './aparelhos.css';
 import { audit, solve, TIPOS } from './revisao.js';
 import { ext } from './registro.js';
-import { resolve } from './fs.js';
 import { rewriteCss, CSS_PATH } from './page.js';
 import * as E from './main.js';
 
@@ -339,7 +338,7 @@ function create(ctx) {
 
 // main.js ainda não terminou de carregar quando este arquivo roda, por isso tudo começa na primeira chamada.
 let made; const start = () => (made ??= create({ ...E, get hoverEl() { return E.hoverEl; }, hovered: () => E.hoverEl, selBox: E.$('#sel'), hoverBox: E.$('#hov'), tools: E.$('#tools'),
-  cssText: (st) => rewriteCss(E.S.folder, st.text(), CSS_PATH, 'b'), resolveModel: (u) => E.S.folder.urlNow(resolve(E.S.page.path, u) || '') || u }));
+  cssText: (st) => rewriteCss(E.S.folder, st.text(), CSS_PATH, 'b'), resolveModel: (u) => E.sceneUrl(u) }));
 const ready = () => !!E.S.page && !E.S.view;
 ext.frame.push(Object.fromEntries(['loaded', 'refreshed', 'css', 'posed', 'tick'].map((k) => [k, (...a) => start()[k](...a)])));
 ext.layout.push(() => start().layout());

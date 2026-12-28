@@ -23,6 +23,8 @@ export const ext = {
   progress: [],
   /** Durante gravação ou arraste no elemento: (el, evento) => true se assumiu o arraste */
   drag: [],
+  /** Arquivo solto na página ou clicado na lista: (caminho) => HTML a inserir, promessa ou null */
+  file: [],
   /** Página em edição: { loaded(html), refreshed(), css(texto), posed(), tick() }, todos opcionais. tick roda a cada quadro */
   frame: [],
   /** Disposição da área de edição: () => true se posicionou o #frame no lugar do editor */

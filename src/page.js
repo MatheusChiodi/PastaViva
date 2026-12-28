@@ -1,7 +1,10 @@
 // Página aberta: guarda o HTML original como fonte e produz as versões de edição e de visualização.
 import { resolve, relative, dirname } from './fs.js';
 
-export const CSS_PATH = 'pastaviva/estilos.css', MOTOR_PATH = 'pastaviva/motor.js', MOTOR3D_PATH = 'pastaviva/motor-3d.js';
+export const CSS_PATH = 'pastaviva/estilos.css', MOTOR_PATH = 'pastaviva/motor.js', MOTOR3D_PATH = 'pastaviva/motor-3d.js', LETRAS_PATH = 'pastaviva/letras-3d.js';
+/** Fontes do texto 3D, só as que os textos (HTML das páginas) usam. */
+export const letras = (texts) => { const all = window.PastaVivaLetras, used = new Set(['forte']); for (const t of texts) for (const m of t.matchAll(/font(?:"|&quot;):(?:"|&quot;)(\w+)/g)) used.add(m[1]); return `window.PastaVivaLetras=${JSON.stringify(Object.fromEntries(Object.entries(all).filter(([k]) => used.has(k))))}`; };
+const HAS_TEXT = '[data-scene*=\'"type":"texto"\']';
 /** Arquivos com o nome antigo do editor, trocados pelos novos na primeira gravação. */
 export const OLD_CSS = 'bancada/estilos.css';
 const OLD = [OLD_CSS, 'bancada/motor.js', 'bancada/motor-3d.js'];
@@ -36,8 +39,12 @@ export class Page {
     const script = (src) => { const s = doc.createElement('script'); s.setAttribute('defer', ''); s.setAttribute('src', src); return s; };
     want(CSS_PATH, doc.querySelector('[data-e]'), (h) => { const l = doc.createElement('link'); l.rel = 'stylesheet'; l.setAttribute('href', h); return l; });
     want(MOTOR_PATH, motion, script);
+    const words = doc.querySelector(HAS_TEXT);
+    want(LETRAS_PATH, words, script);
     want(MOTOR3D_PATH, scene, script);
-    return { motion: !!motion, scene: !!scene };
+    // As letras precisam chegar antes do motor 3D.
+    if (words) { const at = (f) => [...head.querySelectorAll('script[src]')].find((n) => resolve(path, n.getAttribute('src')) === f), l = at(LETRAS_PATH), m = at(MOTOR3D_PATH); if (m.compareDocumentPosition(l) & 4) m.before(l, '\n'); }
+    return { motion: !!motion, scene: !!scene, words: !!words };
   }
   html() {
     const t = this.doc.doctype;
@@ -114,7 +121,7 @@ export async function rewrite(root, page, folder, kind) {
 
 const dropOwn = (root, page) => {
   root.querySelectorAll('meta[http-equiv="Content-Security-Policy" i]').forEach((n) => n.remove());
-  for (const n of root.querySelectorAll('link[href],script[src]')) if ([CSS_PATH, MOTOR_PATH, MOTOR3D_PATH, ...OLD].includes(resolve(page.path, n.getAttribute('href') || n.getAttribute('src')))) n.remove();
+  for (const n of root.querySelectorAll('link[href],script[src]')) if ([CSS_PATH, MOTOR_PATH, LETRAS_PATH, MOTOR3D_PATH, ...OLD].includes(resolve(page.path, n.getAttribute('href') || n.getAttribute('src')))) n.remove();
 };
 
 export async function editHtml(page, folder, styles) {
@@ -139,13 +146,22 @@ const real=window.fetch;window.fetch=(u,o)=>{const s=String(u&&u.url||u);if(/^([
 addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href]');if(!a||e.defaultPrevented)return;const h=a.getAttribute('href');if(h.startsWith('#')){e.preventDefault();const t=h.length>1?document.getElementById(decodeURIComponent(h.slice(1))):document.documentElement;t&&t.scrollIntoView({behavior:'smooth'});return}if(/^([a-z][a-z\\d+.-]*:|\\/\\/)/i.test(h)){if(/^(https?:|\\/\\/)/i.test(h)){e.preventDefault();open(h,'_blank','noopener')}return}e.preventDefault();parent.postMessage({pastaviva:'go',url:h},'*')});
 addEventListener('submit',e=>{const a=e.target.getAttribute('action')||'';if(!/^(https?:|mailto:)/i.test(a))e.preventDefault()})})()`;
 
+/** Arquivos que um .gltf usa, com o endereço relativo à página. */
+async function gltfParts(folder, from, u) {
+  const p = resolve(from, u); if (!/\.gltf$/i.test(p || '') || !folder.has(p)) return [];
+  const j = JSON.parse(await (await folder.blob(p)).text()), dir = u.slice(0, u.lastIndexOf('/') + 1);
+  return [...(j.buffers || []), ...(j.images || [])].map((x) => x.uri).filter((x) => x && !/^data:/i.test(x)).map((x) => dir + x);
+}
 export async function viewHtml(page, folder, styles, motor, motor3d) {
   const use = page.syncHead();
   const root = page.doc.documentElement.cloneNode(true);
   dropOwn(root, page);
   const models = {};
   for (const el of root.querySelectorAll('[data-scene]')) {
-    try { const c = JSON.parse(el.getAttribute('data-scene')), p = resolve(page.path, c.model); if (p && folder.has(p)) models[c.model] = await folder.url(p, 'd'); } catch { /* cena inválida */ }
+    try {
+      const c = JSON.parse(el.getAttribute('data-scene'));
+      for (const u of [c, ...(c.objects || [])].flatMap((o) => [o.model, o.map]).filter(Boolean)) for (const f of [u, ...(await gltfParts(folder, page.path, u))]) { const p = resolve(page.path, f); if (p && folder.has(p)) models[f] = await folder.url(p, 'd'); }
+    } catch { /* cena inválida */ }
   }
   await rewrite(root, page, folder, 'd');
   const doc = root.ownerDocument, head = root.querySelector('head');
@@ -154,6 +170,7 @@ export async function viewHtml(page, folder, styles, motor, motor3d) {
   head.prepend(script(SHIM), script(`window.__pastavivaModels=${JSON.stringify(models).replace(/</g, '\\u003c')};window.__pastavivaResolve=u=>window.__pastavivaModels[u]||u`));
   head.append(s);
   if (use.motion) head.append(script(motor));
+  if (use.words) head.append(script(letras([page.doc.documentElement.outerHTML])));
   if (use.scene) head.append(script(motor3d));
   return '<!DOCTYPE html>' + root.outerHTML;
 }

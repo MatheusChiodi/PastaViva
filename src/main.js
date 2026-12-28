@@ -1,7 +1,7 @@
 import './app.css';
 import { Folder, remember, recall, resolve, relative, TEXT, IMAGE, VIDEO, MODEL, basename, dirname } from './fs.js';
 import { Styles, declarations, TABLET, CELULAR } from './styles.js';
-import { Page, OLD_CSS, CSS_PATH, MOTOR_PATH, MOTOR3D_PATH, editHtml, viewHtml, rewrite, rewriteCss } from './page.js';
+import { Page, OLD_CSS, CSS_PATH, MOTOR_PATH, MOTOR3D_PATH, LETRAS_PATH, letras, editHtml, viewHtml, rewrite, rewriteCss } from './page.js';
 import { GROUPS, BLANK, EXAMPLE, PRESETS, SCROLL_PRESETS, SCENES } from './blocks.js';
 import { ext } from './registro.js';
 import './modulos.js';
@@ -120,7 +120,7 @@ const save = guard(async () => {
     const texts = await Promise.all(pages.map((p) => f.text(p)));
     const keep = new Set(); for (const t of texts) for (const m of t.matchAll(/data-e="([\w-]+)"/g)) keep.add(m[1]);
     if (S.dirtyStyles || (keep.size && !f.has(CSS_PATH))) f.setText(CSS_PATH, S.styles.text(keep));
-    for (const [file, code] of [[MOTOR_PATH, MOTOR], [MOTOR3D_PATH, MOTOR3D]]) if (texts.some((t) => t.includes(file)) && (await f.text(file)) !== code) f.setText(file, code);
+    for (const [file, code] of [[MOTOR_PATH, MOTOR], [MOTOR3D_PATH, MOTOR3D], [LETRAS_PATH, letras(texts)]]) if (texts.some((t) => t.includes(file)) && (await f.text(file)) !== code) f.setText(file, code);
     S.dirtyStyles = false;
     if (!f.handle) { await download(); return; }
     let n = 0;
@@ -134,7 +134,7 @@ const save = guard(async () => {
 const download = guard(async () => {
   commitPage();
   if (S.dirtyStyles) S.folder.setText(CSS_PATH, S.styles.text());
-  for (const [file, code] of [[MOTOR_PATH, MOTOR], [MOTOR3D_PATH, MOTOR3D]]) if (!S.folder.has(file) && pagesList().some((p) => S.folder.textNow(p)?.includes(file))) S.folder.setText(file, code);
+  for (const [file, code] of [[MOTOR_PATH, MOTOR], [MOTOR3D_PATH, MOTOR3D], [LETRAS_PATH, letras(pagesList().map((p) => S.folder.textNow(p) || ''))]]) if ((file === LETRAS_PATH || !S.folder.has(file)) && pagesList().some((p) => S.folder.textNow(p)?.includes(file))) S.folder.setText(file, code);
   const url = URL.createObjectURL(await S.folder.zip());
   h('a', { href: url, download: `${S.folder.name}.zip` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -212,18 +212,18 @@ async function refresh() {
 async function refreshCss() { const t = await rewriteCss(S.folder, S.styles.text(), CSS_PATH, 'b'); const s = fdoc()?.getElementById('__pastaviva_css'); if (s) s.textContent = t; ext.frame.forEach((f) => f.css?.(t)); }
 
 const scenes = new Map();
+/** Endereço de um arquivo usado por uma cena 3D da página aberta. */
+const sceneUrl = async (u) => { const p = resolve(S.page.path, u); return p && S.folder.has(p) ? S.folder.url(p) : u; };
 function mountScenes() {
   const live = new Set();
   for (const el of fdoc().querySelectorAll('[data-scene]')) {
     const id = el.getAttribute('data-eid'), cfg = el.getAttribute('data-scene'); live.add(id);
     const old = scenes.get(id);
     if (old?.cfg === cfg) { old.scene.rehost(el); continue; }
-    old?.scene.dispose();
+    old?.scene.dispose(); scenes.delete(id);
     try {
-      const c = JSON.parse(cfg), path = resolve(S.page.path, c.model);
-      const go = () => { if (scenes.get(id)?.cfg === cfg && el.isConnected) return; const host = fdoc().querySelector(`[data-eid="${id}"]`); if (host) scenes.set(id, { cfg, scene: window.PastaViva3D.mount(host, { editor: true, resolve: (u) => S.folder.urlNow(resolve(S.page.path, u) || '') || u, progress: pinAt }) }); };
-      scenes.delete(id);
-      if (path && S.folder.has(path)) S.folder.url(path).then(go); else go();
+      JSON.parse(cfg);
+      scenes.set(id, { cfg, scene: window.PastaViva3D.mount(el, { editor: true, resolve: sceneUrl, progress: pinAt }) });
     } catch (e) { console.error(e); }
   }
   for (const [id, s] of scenes) if (!live.has(id)) { s.scene.dispose(); scenes.delete(id); }
@@ -352,7 +352,7 @@ function wire(d) {
   d.addEventListener('drop', guard(async (e) => {
     e.preventDefault(); const at = findDrop(e.target, e.clientX, e.clientY); showDrop(null);
     if (S.drag) return dropAt(at);
-    for (const file of e.dataTransfer.files) { const p = addUpload(file); await insertHtml(IMAGE.test(p) ? imgTag(p) : VIDEO.test(p) ? videoTag(p) : '', at); }
+    for (const file of e.dataTransfer.files) { const p = addUpload(file); await insertHtml(IMAGE.test(p) ? imgTag(p) : VIDEO.test(p) ? videoTag(p) : (await ask(ext.file, p)) || '', at); }
   }));
 }
 const INLINE = new Set(['b', 'strong', 'i', 'em', 'u', 's', 'a', 'span', 'br', 'small', 'mark', 'sub', 'sup', 'code', 'svg', 'img', 'abbr', 'time', 'wbr']);
@@ -429,7 +429,7 @@ const addBlock = guard(async (b, spot) => {
   const pick = { imagem: [IMAGE, 'image/*', 'imagem'], video: [VIDEO, 'video/*', 'vídeo'], modelo: [MODEL, '.glb,.gltf', 'modelo 3D'] }[kind];
   if (pick) {
     const p = await chooseFile(...pick); if (!p) return;
-    out = kind === 'imagem' ? imgTag(p) : kind === 'video' ? videoTag(p) : html.replace('"model":""', `"model":"${rel(p)}"`);
+    out = kind === 'imagem' ? imgTag(p) : kind === 'video' ? videoTag(p) : await ask(ext.file, p);
   }
   await insertHtml(out, spot || autoSpot(kind));
 });
@@ -568,7 +568,7 @@ function layersPanel() {
 }
 function filesPanel() {
   const own = (p) => p.startsWith('pastaviva/');
-  const row = (p) => h('div.file', { 'aria-selected': String(p === S.page.path) }, h('button.name', { type: 'button', title: p, onclick: guard(() => (/\.html?$/i.test(p) ? openPage(p) : TEXT.test(p) ? editFile(p) : IMAGE.test(p) ? insertHtml(imgTag(p), autoSpot()) : VIDEO.test(p) ? insertHtml(videoTag(p), autoSpot()) : null)) }, icon(IMAGE.test(p) ? 'image' : VIDEO.test(p) ? 'video' : MODEL.test(p) ? 'box' : TEXT.test(p) ? 'file-code' : 'file'), h('span', p), S.folder.files.get(p).dirty && h('b', { title: 'Ainda não salvo' }, '●')),
+  const row = (p) => h('div.file', { 'aria-selected': String(p === S.page.path) }, h('button.name', { type: 'button', title: p, onclick: guard(() => (/\.html?$/i.test(p) ? openPage(p) : TEXT.test(p) ? editFile(p) : IMAGE.test(p) ? insertHtml(imgTag(p), autoSpot()) : VIDEO.test(p) ? insertHtml(videoTag(p), autoSpot()) : Promise.resolve(ask(ext.file, p)).then((x) => insertHtml(x, autoSpot())))) }, icon(IMAGE.test(p) ? 'image' : VIDEO.test(p) ? 'video' : MODEL.test(p) ? 'box' : TEXT.test(p) ? 'file-code' : 'file'), h('span', p), S.folder.files.get(p).dirty && h('b', { title: 'Ainda não salvo' }, '●')),
     TEXT.test(p) && iconBtn('Editar código', 'code', () => editFile(p)), !own(p) && iconBtn('Apagar', 'trash-2', () => deleteFile(p)));
   const pages = pagesList(), rest = S.folder.list().filter((p) => !pages.includes(p) && !own(p));
   return [h('div.pair', button('Nova página', 'plus', newPage), button('Enviar arquivos', 'upload', guard(async () => { await upload('', true); renderLeft(); }))),
@@ -699,6 +699,7 @@ const devicesRow = (off, set) => h('div.vis', h('span', 'Funciona em'), Object.e
 const RANGES = [['entrada', 'Enquanto entra na tela'], ['passagem', 'Do começo ao fim da passagem'], ['saida', 'Enquanto sai da tela'], ['pagina', 'Página inteira']];
 function scenePanel(el) {
   let c = {}; try { c = JSON.parse(el.getAttribute('data-scene')); } catch { /* começa vazia */ }
+  if (c.type === 'estudio') return [];
   const s = (c.scroll ||= {});
   const put = (panels, key) => change(() => el.setAttribute('data-scene', JSON.stringify(c)), { panels, key });
   const N = (label, o, k, d, hint) => field(label, textIn(o[k] ?? d, (v) => { o[k] = parseFloat(v.replace(',', '.')) || 0; put(false); }), hint);
@@ -754,3 +755,4 @@ else recall().then((handle) => { if (handle) { const b = $('#last'); b.hidden = 
 window.__pastaviva = S;
 
 export { keys, pinAt, poseDoc, hoverEl, S, $, h, icon, button, iconBtn, toast, dialog, confirmBox, prompt, codeBox, guard, field, textIn, selectIn, check, colorIn, devicesRow, change, remind, refresh, refreshCss, renderAll, renderFrame, renderPanels, renderLeft, renderRight, renderTools, syncBar, syncRows, select, setStyle, found, bucket, setWidth, layout, shown, source, fdoc, frame, viewFrame, stage, over, boxOf, setBox, poses, pinOf, nameOf, canType, isBox, insertHtml, autoSpot, addBlock, expand, freshIds, newId, importPage, openPage, commitPage, pagesList, rel, chooseFile, upload, addUpload, start, openPicker, save, download, undo, redo, duplicate, removeSel, shift, copySel, paste, toggleView, openView, closeView, startText, finishText, findDrop, showDrop, dropAt, beginDrag, endDrag, newPage, editFile, slug, hex, DEVICES, RANGES, TRIGGERS, FONTS, GOOGLE, MOTOR, MOTOR3D };
+export { sceneUrl };

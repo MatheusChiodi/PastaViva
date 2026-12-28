@@ -6,7 +6,7 @@ Editor visual de sites que abre uma pasta do computador e grava nela. Funciona n
 - `CHROME=/caminho/do/chrome npm test` roda os testes em um navegador real. `ONLY=pasta` roda um só. Os testes ficam em `test/casos/`, um arquivo por funcionalidade.
 - O envio para `main` publica na Vercel. `dist/` não vai para o repositório.
 
-Na pasta do site, o editor cria `pastaviva/`: `estilos.css` (estilos por aparelho), `motor.js` (animações), `motor-3d.js` (three.js) e `originais/` (cópia de cada arquivo antes da primeira gravação).
+Na pasta do site, o editor cria `pastaviva/`: `estilos.css` (estilos por aparelho), `motor.js` (animações), `motor-3d.js` (three.js), `letras-3d.js` (fontes do texto 3D, só quando há texto) e `originais/` (cópia de cada arquivo antes da primeira gravação).
 
 | Arquivo | O que faz |
 | --- | --- |
@@ -20,3 +20,7 @@ Na pasta do site, o editor cria `pastaviva/`: `estilos.css` (estilos por aparelh
 | `src/styles.js` | Estilos por elemento e aparelho |
 | `src/blocks.js` | Blocos, movimentos prontos e site de exemplo |
 | `src/motor.js`, `src/motor3d.js` | Vão junto com o site publicado |
+| `src/estudio.js`, `src/estudio-tela.js`, `src/estudio.css` | Estúdio 3D: encaixe no editor e tela |
+| `src/estudio-dados.js` | Formas, materiais, movimentos e cenas prontas do estúdio |
+| `src/cena.js`, `src/formas3d.js` | Cena do estúdio, igual no editor e no site publicado |
+| `src/modelo3d.js` | Importação de `.glb` e `.gltf`: converte Draco e junta arquivos soltos |
