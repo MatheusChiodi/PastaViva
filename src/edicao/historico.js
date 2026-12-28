@@ -42,7 +42,7 @@ const KIND = { salvo: 'Salvo', inicio: 'Antes da primeira mudança', fora: 'Mudo
 let opened = null;
 export const openHistory = guard(async (tab = 'versoes') => {
   if (opened || !S.page) return; finishText();
-  const V = S.versions; let sel = null, page = S.page.path, compare = true, job = 0, wide = 0.5, renderedTab = tab;
+  const V = S.versions; let sel = null, page = S.page.path, compare = true, job = 0, wide = 0.5, renderedTab = tab, items = null;
   const now = { files: Object.fromEntries(V.texts().map(([p, t]) => [p, t])), css: S.styles.clone(), html: S.page.html() };
   const steps = [...S.undo, snap()];
   const old = h('iframe', { sandbox: 'allow-same-origin', title: 'Versão escolhida' }), cur = h('iframe', { sandbox: 'allow-same-origin', title: 'Como está agora' });
@@ -59,7 +59,6 @@ export const openHistory = guard(async (tab = 'versoes') => {
 
   const d = h('dialog.history', { 'aria-label': 'Histórico', onclose: () => { watch.disconnect(); d.remove(); opened = null; } },
     h('div.vside', h('div.vtop', h('h2', 'Histórico'), iconBtn('Fechar', 'x', () => d.close())), head, list), h('div.vmain', box, empty, foot));
-  opened = d; document.body.append(d); d.showModal(); fit(); paint();
 
   const go = guard(async (item) => {
     sel = item; paintList(); const mine = ++job; empty.textContent = ''; view.hidden = false;
@@ -82,7 +81,6 @@ export const openHistory = guard(async (tab = 'versoes') => {
     empty.textContent = first ? '' : { versoes: 'Quando você salvar, cada versão aparece aqui, com a página para comparar.', sessao: 'Os passos que você fizer nesta página aparecem aqui.', lixeira: V.trash.length ? 'Escolha um arquivo para trazer de volta.' : 'Nada foi apagado. O que você apagar fica guardado aqui.' }[renderedTab];
     if (first) go(first);
   }
-  let items = null;
   const stepItems = () => (items ??= steps.map((state, i) => ({ state, i, t: i ? steps[i - 1].t : state.t, name: i ? describe(steps[i - 1], state) : 'Ao abrir a página' })).slice(0, -1).reverse().slice(0, 60));
   function paintList() {
     if (renderedTab === 'lixeira') return list.replaceChildren(...[...V.trash].reverse().map((x) => h('div.vitem', h('div', h('strong', x.p), h('small', `${dayOf(x.t)}, ${when(x.t)}, ${size(x.n)}`)), iconBtn('Trazer de volta', 'undo-2', () => bringBack(x)), iconBtn('Apagar de vez', 'trash-2', () => destroy(x)))));
@@ -122,6 +120,7 @@ export const openHistory = guard(async (tab = 'versoes') => {
   });
   const bringBack = guard(async (x) => { const b = await V.fromTrash(x), p = S.folder.unused(x.p); if (/\.(html?|css|js|mjs|json|txt|md|svg|xml|csv)$/i.test(p)) S.folder.setText(p, await b.text()); else S.folder.setBlob(p, b); syncBar(); renderLeft(); d.close(); await renderAll(); toast(`${p} voltou. Salve para gravar na pasta.`); });
   const destroy = guard(async (x) => { if (!(await confirmBox('Apagar de vez?', `A cópia de ${x.p} será apagada e não dará para trazer de volta.`, 'Apagar de vez'))) return; await V.forget(x); paint(); });
+  opened = d; document.body.append(d); d.showModal(); fit(); paint();
 });
 
 /** Guarda em memória do histórico tudo que está aberto, salvo ou não. */

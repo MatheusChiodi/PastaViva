@@ -5,7 +5,8 @@ import { plain } from './nomes.js';
 import { toggle, toggleHidden, hiddenHere } from './selecao.js';
 const SKIP = new Set(['script', 'style', 'link', 'br', 'noscript', 'template']);
 export const kidsOf = (el) => (el.localName === 'svg' ? [] : [...el.children].filter((c) => !SKIP.has(c.localName)));
-export const labelOf = (el) => (el.id ? '#' + el.id : kidsOf(el).length ? (el.classList[0] ? '.' + el.classList[0] : '') : (el.getAttribute('alt') || el.textContent).trim().replace(/\s+/g, ' ').slice(0, 40));
+const textOf = (el) => (kidsOf(el).length && !el.textContent.trim() ? '' : (el.getAttribute('alt') || (kidsOf(el).every((k) => /^(b|i|em|strong|span|small|a)$/.test(k.localName)) ? el.textContent : '')).trim().replace(/\s+/g, ' ').slice(0, 60));
+export const labelOf = (el) => textOf(el) || (el.id ? '#' + el.id : el.classList[0] ? '.' + el.classList[0] : '');
 const ICONS = { h1: 'heading-1', h2: 'heading-2', h3: 'heading-3', p: 'type', a: 'link', img: 'image', video: 'video', section: 'square', header: 'panel-top', footer: 'panel-bottom', nav: 'menu', button: 'mouse-pointer-click', ul: 'list', ol: 'list', form: 'text-cursor-input', svg: 'shapes', div: 'square' };
 export const iconOf = (el) => (el.hasAttribute('data-scene') ? 'box' : ICONS[el.localName] || (kidsOf(el).length ? 'square' : 'type'));
 
@@ -15,6 +16,8 @@ let renaming = null, anchor = null;
 
 function rename(el) { renaming = el; renderLeft(); const i = $('.layer input', list); i?.focus(); i?.select(); }
 function click(e, el) {
+  // O primeiro clique redesenha a lista, então o evento de dois cliques não chega aqui.
+  if (e.detail === 2 && el.localName !== 'body') return rename(el);
   if (e.ctrlKey || e.metaKey) return toggle(el);
   if (e.shiftKey && anchor) { const all = [...list.querySelectorAll('.layer')].map((r) => r.el), [a, b] = [all.indexOf(anchor), all.indexOf(el)].sort((x, y) => x - y); if (a >= 0) return select(el, { multi: all.slice(a, b + 1).filter((x) => x.localName !== 'body') }); }
   anchor = el; select(el, { reveal: true });
@@ -29,7 +32,7 @@ function row(el, depth, found) {
     ondragleave: () => delete r.dataset.drop, ondrop: (e) => { e.preventDefault(); dropAt({ el, where: r.dataset.drop }); } },
   kids.length && !found ? iconBtn(open ? 'Recolher' : 'Expandir', open ? 'chevron-down' : 'chevron-right', () => { open ? S.open.delete(el) : S.open.add(el); list.replaceChildren(...rows()); }, { tabIndex: -1 }) : h('span.gap'),
   renaming === el ? h('input', { type: 'text', value: nameOf(el), 'aria-label': 'Nome da camada', onblur: (e) => finish(el, e.target.value), onkeydown: (e) => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { e.target.value = nameOf(el); e.target.blur(); } } })
-    : h('button.name', { type: 'button', tabIndex: -1, onclick: (e) => click(e, el), ondblclick: () => depth && rename(el) }, icon(iconOf(el)), h('span', nameOf(el)), text && h('small', text)),
+    : h('button.name', { type: 'button', tabIndex: -1, onclick: (e) => click(e, el) }, icon(iconOf(el)), h('span', nameOf(el)), text && h('small', text)),
   depth > 0 && iconBtn(locked ? 'Destravar' : 'Travar: o clique na página passa direto', locked ? 'lock' : 'lock-open', () => change(() => el.toggleAttribute('data-trava')), { tabIndex: -1, className: 'ib act' + (locked ? ' on' : '') }),
   depth > 0 && iconBtn(hid ? 'Mostrar neste aparelho' : 'Esconder neste aparelho', hid ? 'eye-off' : 'eye', () => toggleHidden(el), { tabIndex: -1, className: 'ib act' + (hid ? ' on' : '') }));
   r.el = el; return r;
@@ -45,7 +48,7 @@ function keys(e, el) {
 function rows() {
   const out = [], q = plain(search.value), body = S.page.doc.body;
   if (q) {
-    for (const el of body.querySelectorAll('*')) if (!SKIP.has(el.localName) && !el.parentElement.closest('svg') && plain(`${nameOf(el)} ${labelOf(el)} ${el.className?.baseVal ?? el.className}`).includes(q)) out.push(row(el, 1, true));
+    for (const el of body.querySelectorAll('*')) if (!SKIP.has(el.localName) && !el.parentElement.closest('svg') && plain(`${nameOf(el)} ${labelOf(el)} ${el.id} ${el.className?.baseVal ?? el.className}`).includes(q)) out.push(row(el, 1, true));
     return out.length ? out.slice(0, 300) : [h('p.hint', 'Nenhuma camada com esse nome.')];
   }
   const visit = (el, depth) => { out.push(row(el, depth)); if (S.open.has(el)) kidsOf(el).forEach((k) => visit(k, depth + 1)); };

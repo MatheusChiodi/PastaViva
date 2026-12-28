@@ -81,7 +81,7 @@ function results(text) {
   add(pagesList().map((p) => ({ type: 'Páginas', name: p, icon: 'file-text', sub: S.folder.textNow(p)?.match(/<title[^>]*>([^<]*)/i)?.[1] || '', run: () => openPage(p) })), 4);
   add(GROUPS.flatMap(([g, l]) => l.map((b) => ({ type: 'Adicionar', name: b[0], also: g + ' adicionar bloco', icon: b[1], run: () => addBlock(b) }))), 2);
   const els = [...S.page.doc.body.querySelectorAll('*')].filter((x) => !['script', 'style', 'br', 'template'].includes(x.localName) && !x.parentElement.closest('svg'));
-  add(els.slice(0, 3000).map((x) => ({ type: 'Na página', el: x, name: labelOf(x) || nameOf(x), sub: nameOf(x), also: `${x.className?.baseVal ?? x.className} ${x.localName}`, icon: iconOf(x), run: () => select(x, { reveal: true }) })));
+  add(els.slice(0, 3000).map((x) => ({ type: 'Na página', el: x, name: labelOf(x) || nameOf(x), sub: nameOf(x), also: `${x.id} ${x.className?.baseVal ?? x.className} ${x.localName}`, icon: iconOf(x), run: () => select(x, { reveal: true }) })));
   add(S.folder.list().filter((p) => !p.startsWith('pastaviva/') && !/\.html?$/i.test(p) && (IMAGE.test(p) || TEXT.test(p))).map((p) => ({ type: 'Arquivos', name: basename(p), sub: p, icon: IMAGE.test(p) ? 'image' : 'file-code', run: () => (IMAGE.test(p) ? showDetail(p) : editFile(p)) })));
   out.sort((a, b) => b.n - a.n);
   // Agrupa por tipo, com o grupo do melhor resultado primeiro.

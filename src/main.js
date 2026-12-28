@@ -52,7 +52,8 @@ async function codeBox(title, code, yes) {
   const ta = h('textarea.code', { value: code, spellcheck: false, 'aria-label': title, onkeydown: (e) => { if (e.key === 'Tab') { e.preventDefault(); ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end'); } } });
   return dialog(title, ta, [['Cancelar', null], [yes, () => ta.value, 'primary']]);
 }
-const guard = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { if (e?.name === 'AbortError') return; console.error(e); toast(e?.name === 'NotAllowedError' ? 'O navegador negou acesso à pasta. Abra a pasta de novo e permita a edição.' : `Não deu certo: ${e?.message || e}`, true); } };
+// Função normal, e não const, para os módulos poderem usá-la enquanto são carregados.
+function guard(fn) { return async (...a) => { try { return await fn(...a); } catch (e) { if (e?.name === 'AbortError') return; console.error(e); toast(e?.name === 'NotAllowedError' ? 'O navegador negou acesso à pasta. Abra a pasta de novo e permita a edição.' : `Não deu certo: ${e?.message || e}`, true); } }; }
 
 /* ---------- pasta ---------- */
 // Dentro de outro site ou aplicativo, o navegador proíbe escolher pastas para gravação.
