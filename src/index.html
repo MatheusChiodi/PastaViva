@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PastaViva, editor de sites</title>
+<style>{{css}}</style>
+</head>
+<body data-device="pc">
+<div id="welcome"><div>
+<h1>Abra a pasta do seu site</h1>
+<p>Edite a página clicando nela, ajuste para PC, tablet e celular, anime com a rolagem e coloque cenas 3D. O que você salvar vai direto para a pasta.</p>
+<div class="go"><button type="button" id="open">Abrir pasta</button><button type="button" id="last" hidden>Reabrir</button><button type="button" id="example">Testar com um exemplo</button></div>
+<p id="support">Uma pasta vazia também serve: a primeira página é criada para você.</p>
+</div></div>
+<div id="app">
+<header id="bar"></header>
+<aside id="left" class="panel" aria-label="Adicionar, camadas e arquivos"></aside>
+<main id="stage"><div id="ruler"></div><iframe id="frame" sandbox="allow-same-origin allow-scripts" title="Página em edição"></iframe><iframe id="view" sandbox="allow-scripts allow-forms allow-popups allow-modals" title="Visualização do site"></iframe>
+<div id="over"><div id="hov" hidden></div><div id="sel" hidden><i data-d="e"></i><i data-d="s"></i><i data-d="se"></i></div><div id="drop" hidden></div><div id="tools" hidden></div></div></main>
+<aside id="right" class="panel" aria-label="Estilo, conteúdo e animação"></aside>
+<nav id="tabs-mobile" aria-label="Painéis"></nav>
+</div>
+<div id="toast" role="status"></div>
+<script>window.__PASTAVIVA_EDITOR = true</script>
+<script id="rt-motor">{{motor}}</script>
+<script id="rt-motor3d">{{motor3d}}</script>
+<script>{{app}}</script>
+</body>
+</html>

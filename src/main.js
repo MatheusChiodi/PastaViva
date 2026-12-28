@@ -1,0 +1,737 @@
+import './app.css';
+import { Folder, remember, recall, resolve, relative, TEXT, IMAGE, VIDEO, MODEL, basename, dirname } from './fs.js';
+import { Styles, declarations, TABLET, CELULAR } from './styles.js';
+import { Page, OLD_CSS, CSS_PATH, MOTOR_PATH, MOTOR3D_PATH, editHtml, viewHtml, rewrite, rewriteCss } from './page.js';
+import { GROUPS, BLANK, EXAMPLE, PRESETS, SCROLL_PRESETS, SCENES } from './blocks.js';
+import icons from 'virtual:icons';
+
+const MOTOR = document.getElementById('rt-motor').textContent, MOTOR3D = document.getElementById('rt-motor3d').textContent;
+const $ = (s, r = document) => r.querySelector(s);
+const DEVICES = { pc: ['PC', 'monitor', 1440], tablet: ['Tablet', 'tablet', 820], celular: ['Celular', 'smartphone', 390] };
+const S = { folder: null, page: null, styles: new Styles(), device: 'pc', width: 1440, hover: false, sel: null, view: false, undo: [], redo: [], left: 'add', right: 'style', dirtyPage: false, dirtyStyles: false, scale: 1, open: new Set(), pins: new WeakMap(), closed: new Set(['Posição', 'CSS livre', 'Efeitos', 'Borda']) };
+
+/* ---------- utilidades de interface ---------- */
+function h(spec, props, ...kids) {
+  const [tag, ...cls] = spec.split('.');
+  const el = document.createElement(tag || 'div');
+  if (cls.length) el.className = cls.join(' ');
+  if (props && (props.nodeType || typeof props !== 'object' || Array.isArray(props))) { kids.unshift(props); props = null; }
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k in el && k !== 'list' && k !== 'style') el[k] = v; else el.setAttribute(k, v === true ? '' : v);
+  }
+  el.append(...kids.flat(9).filter((k) => k != null && k !== false));
+  return el;
+}
+const icon = (n) => { const s = h('span.i', { 'aria-hidden': 'true' }); s.innerHTML = icons[n] || ''; return s; };
+const button = (label, ic, onclick, cls = '', extra = {}) => h('button' + cls, { type: 'button', onclick, ...extra }, ic && icon(ic), label);
+const iconBtn = (title, ic, onclick, extra = {}) => h('button.ib', { type: 'button', title, 'aria-label': title, onclick, ...extra }, icon(ic));
+let toastTimer;
+function toast(text, bad) {
+  const t = $('#toast'); t.textContent = text; t.className = bad ? 'on bad' : 'on';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = ''; }, bad ? 7000 : 3200);
+}
+function dialog(title, content, actions) {
+  return new Promise((ok) => {
+    const d = h('dialog', { onclose: () => { d.remove(); ok(d.result ?? null); } },
+      h('h2', title), content, h('div.acts', actions.map(([label, value, kind]) => button(label, null, () => { d.result = typeof value === 'function' ? value() : value; d.close(); }, kind ? '.' + kind : ''))));
+    document.body.append(d); d.showModal();
+  });
+}
+const confirmBox = (title, text, yes) => dialog(title, h('p', text), [['Cancelar', false], [yes, true, 'primary']]);
+async function prompt(title, label, value, yes) {
+  const input = h('input', { type: 'text', value });
+  setTimeout(() => { input.focus(); input.select(); });
+  return dialog(title, h('label.stack', label, input), [['Cancelar', null], [yes, () => input.value.trim(), 'primary']]);
+}
+async function codeBox(title, code, yes) {
+  const ta = h('textarea.code', { value: code, spellcheck: false, 'aria-label': title, onkeydown: (e) => { if (e.key === 'Tab') { e.preventDefault(); ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end'); } } });
+  return dialog(title, ta, [['Cancelar', null], [yes, () => ta.value, 'primary']]);
+}
+const guard = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { if (e?.name === 'AbortError') return; console.error(e); toast(e?.name === 'NotAllowedError' ? 'O navegador negou acesso à pasta. Abra a pasta de novo e permita a edição.' : `Não deu certo: ${e?.message || e}`, true); } };
+
+/* ---------- pasta ---------- */
+// Dentro de outro site ou aplicativo, o navegador proíbe escolher pastas para gravação.
+const embedded = (() => { try { return window.top !== window && !window.top.document; } catch { return true; } })();
+const canPick = 'showDirectoryPicker' in window && !embedded;
+const openPicker = guard(async () => {
+  if (!(await leaveOk())) return;
+  if (canPick) {
+    const handle = await showDirectoryPicker({ mode: 'readwrite', id: 'pastaviva' });
+    await remember(handle); return start(await Folder.fromHandle(handle));
+  }
+  const input = h('input', { type: 'file', webkitdirectory: true, onchange: guard(async () => { if (input.files.length) start(await Folder.fromList(input.files)); }) });
+  input.click();
+});
+const openLast = guard(async (handle) => {
+  if ((await handle.requestPermission({ mode: 'readwrite' })) !== 'granted') return toast('Sem permissão para abrir essa pasta.', true);
+  start(await Folder.fromHandle(handle));
+});
+const isDirty = () => S.dirtyPage || S.dirtyStyles || !!S.folder?.dirty().length;
+const leaveOk = async () => !isDirty() || confirmBox('Sair sem salvar?', 'As mudanças que você ainda não salvou serão perdidas.', 'Sair sem salvar');
+
+async function start(folder) {
+  S.folder = folder; S.sel = null; S.dirtyPage = S.dirtyStyles = false; S.page = null;
+  const legacy = !folder.has(CSS_PATH) && folder.has(OLD_CSS);
+  S.styles = Styles.parse((await folder.text(legacy ? OLD_CSS : CSS_PATH)) || '');
+  if (legacy) for (const p of pagesList()) { const pg = new Page(p, await folder.text(p)); if (pg.doc.querySelector('[data-e],[data-motion],[data-scene]')) { pg.syncHead(); folder.setText(p, pg.html()); S.dirtyStyles = true; } }
+  let pages = pagesList();
+  if (!pages.length) { importPage('index.html', BLANK(folder.name)); pages = ['index.html']; toast('A pasta não tinha página. Criei um index.html para você começar.'); }
+  if (folder.truncated) toast('A pasta tem mais de 5.000 arquivos. Abri só os primeiros.', true);
+  document.body.classList.add('ready');
+  await openPage(pages.find((p) => p === 'index.html') || pages.find((p) => basename(p) === 'index.html') || pages[0]);
+}
+const pagesList = () => S.folder.list(/\.html?$/i).filter((p) => !p.startsWith('pastaviva/'));
+/** Transforma os atalhos s, t, m, h dos modelos em estilos do editor. */
+function expand(root) {
+  const keys = { s: 'pc', t: 'tablet', m: 'celular', h: 'hover' };
+  for (const el of root.querySelectorAll('[s],[t],[m],[h]')) {
+    const id = newId(); el.setAttribute('data-e', id);
+    for (const [a, b] of Object.entries(keys)) { if (!el.hasAttribute(a)) continue; for (const [k, v] of declarations(el.getAttribute(a))) S.styles.put(id, b, k, v); el.removeAttribute(a); }
+  }
+  S.dirtyStyles = true;
+}
+const newId = () => { let id; do id = Math.random().toString(36).slice(2, 8); while (S.styles.rules.has(id)); return id; };
+function importPage(path, html) {
+  const p = new Page(path, html); expand(p.doc); p.syncHead(); S.folder.setText(path, p.html());
+}
+
+async function openPage(path) {
+  commitPage();
+  S.page = new Page(path, await S.folder.text(path)); S.sel = null; S.undo = []; S.redo = []; S.open.clear();
+  await renderAll();
+  const body = S.page.doc.body;
+  if (body && !body.textContent.replace(/\s/g, '') && body.querySelector('script[src]')) toast('Esta página é montada por JavaScript. O editor só altera o que está no HTML.', true);
+}
+function commitPage() {
+  if (!S.page || !S.dirtyPage) return;
+  finishText(); S.page.syncHead(); S.folder.setText(S.page.path, S.page.html()); S.dirtyPage = false;
+}
+
+const save = guard(async () => {
+  if (!S.folder || S.saving) return;
+  finishText(); S.saving = true;
+  try {
+    commitPage();
+    const f = S.folder, pages = pagesList();
+    const texts = await Promise.all(pages.map((p) => f.text(p)));
+    const keep = new Set(); for (const t of texts) for (const m of t.matchAll(/data-e="([\w-]+)"/g)) keep.add(m[1]);
+    if (S.dirtyStyles || (keep.size && !f.has(CSS_PATH))) f.setText(CSS_PATH, S.styles.text(keep));
+    for (const [file, code] of [[MOTOR_PATH, MOTOR], [MOTOR3D_PATH, MOTOR3D]]) if (texts.some((t) => t.includes(file)) && (await f.text(file)) !== code) f.setText(file, code);
+    S.dirtyStyles = false;
+    if (!f.handle) { await download(); return; }
+    let n = 0;
+    for (const p of f.dirty()) {
+      if ((await f.changedOutside(p)) && !(await confirmBox('Este arquivo mudou fora do editor', `${p} foi alterado por outro programa depois que você o abriu. Gravar a sua versão por cima?`, 'Gravar a minha versão'))) continue;
+      await f.write(p); n++;
+    }
+    toast(n ? `Salvo na pasta ${f.name}` : 'Nada para salvar');
+  } finally { S.saving = false; syncBar(); if (S.left === 'files') renderLeft(); }
+});
+const download = guard(async () => {
+  commitPage();
+  if (S.dirtyStyles) S.folder.setText(CSS_PATH, S.styles.text());
+  for (const [file, code] of [[MOTOR_PATH, MOTOR], [MOTOR3D_PATH, MOTOR3D]]) if (!S.folder.has(file) && pagesList().some((p) => S.folder.textNow(p)?.includes(file))) S.folder.setText(file, code);
+  const url = URL.createObjectURL(await S.folder.zip());
+  h('a', { href: url, download: `${S.folder.name}.zip` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  if (!S.folder.handle) { for (const p of S.folder.dirty()) S.folder.files.get(p).dirty = false; S.dirtyStyles = false; }
+  toast('ZIP do site baixado'); syncBar();
+});
+
+// Acompanha mudanças feitas por outros programas na mesma pasta.
+setInterval(async () => {
+  const f = S.folder;
+  if (!f?.handle || document.hidden || S.saving || S.polling || S.editing) return;
+  S.polling = true;
+  try {
+    const changed = (await f.outsideChanges()).filter((p) => !f.files.get(p).dirty && !(p === S.page?.path && S.dirtyPage) && !(p === CSS_PATH && S.dirtyStyles));
+    if (!changed.length || S.saving) return;
+    for (const p of changed) await f.reload(p);
+    if (changed.includes(CSS_PATH)) S.styles = Styles.parse(await f.text(CSS_PATH));
+    if (changed.includes(S.page.path)) { S.page = new Page(S.page.path, await f.text(S.page.path)); S.sel = null; S.undo = []; S.redo = []; }
+    await renderAll(); toast('Atualizado com mudanças feitas fora do editor');
+  } catch { /* arquivo em uso; tenta na próxima */ } finally { S.polling = false; }
+}, 2500);
+addEventListener('focus', guard(async () => { if (S.folder?.handle && !S.saving && (await S.folder.scan())) { await S.folder.loadTexts(); if (S.left === 'files') renderLeft(); } }));
+addEventListener('beforeunload', (e) => { if (isDirty()) e.preventDefault(); });
+
+/* ---------- histórico e mudanças ---------- */
+const snap = () => ({ html: S.page.html(), css: S.styles.clone(), sel: S.sel && S.page.doc.contains(S.sel) ? S.page.pathTo(S.sel) : null });
+let lastKey = '', lastTime = 0;
+function remind(key) {
+  const now = Date.now();
+  if (!key || key !== lastKey || now - lastTime > 900) { S.undo.push(snap()); if (S.undo.length > 120) S.undo.shift(); }
+  lastKey = key || ''; lastTime = now; S.redo = [];
+}
+/** Altera o HTML da página. full recarrega também o <head>. */
+async function change(fn, { key, full, panels = true } = {}) {
+  finishText(); remind(key); fn(); S.dirtyPage = true; syncBar();
+  await (full ? renderFrame() : refresh());
+  if (panels) renderPanels(); else renderLeftIf('layers');
+}
+async function travel(from, to) {
+  finishText(); if (!from.length) return;
+  to.push(snap()); const s = from.pop(); lastKey = '';
+  const p = S.page.path; S.page = new Page(p, s.html); S.styles.restore(s.css); S.dirtyPage = S.dirtyStyles = true;
+  S.sel = s.sel && S.page.atPath(s.sel); await renderFrame(); renderPanels(); syncBar();
+}
+const undo = () => travel(S.undo, S.redo), redo = () => travel(S.redo, S.undo);
+
+/* ---------- área de edição ---------- */
+const frame = $('#frame'), viewFrame = $('#view'), stage = $('#stage');
+const fdoc = () => frame.contentDocument;
+const shown = (el) => (el && S.page.ids.has(el) ? fdoc()?.querySelector(`[data-eid="${S.page.ids.get(el)}"]`) : null);
+const source = (node) => { const n = node?.closest?.('[data-eid]'); return n ? S.page.byEid(n.getAttribute('data-eid')) : null; };
+let token = 0;
+
+async function renderAll() { await renderFrame(); renderPanels(); syncBar(); layout(); }
+async function renderFrame() {
+  const mine = ++token, y = frame.contentWindow?.scrollY || 0;
+  const html = await editHtml(S.page, S.folder, S.styles);
+  if (mine !== token) return;
+  await new Promise((ok) => { frame.addEventListener('load', ok, { once: true }); frame.srcdoc = html; });
+  wire(fdoc()); frame.contentWindow.scrollTo(0, y); mountScenes(); poses();
+}
+async function refresh() {
+  const mine = ++token, root = S.page.annotated();
+  await rewrite(root, S.page, S.folder, 'b');
+  if (mine !== token) return;
+  const d = fdoc(), next = root.querySelector('body'), y = frame.contentWindow.scrollY;
+  for (const [a, b] of [[d.body, next], [d.documentElement, root]]) {
+    for (const at of [...a.attributes]) if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
+    for (const at of b.attributes) a.setAttribute(at.name, at.value);
+  }
+  d.body.replaceChildren(...d.importNode(next, true).childNodes);
+  frame.contentWindow.scrollTo(0, y);
+  await refreshCss(); mountScenes(); poses();
+}
+async function refreshCss() { const t = await rewriteCss(S.folder, S.styles.text(), CSS_PATH, 'b'); const s = fdoc()?.getElementById('__pastaviva_css'); if (s) s.textContent = t; }
+
+const scenes = new Map();
+function mountScenes() {
+  const live = new Set();
+  for (const el of fdoc().querySelectorAll('[data-scene]')) {
+    const id = el.getAttribute('data-eid'), cfg = el.getAttribute('data-scene'); live.add(id);
+    const old = scenes.get(id);
+    if (old?.cfg === cfg) { old.scene.rehost(el); continue; }
+    old?.scene.dispose();
+    try {
+      const c = JSON.parse(cfg), path = resolve(S.page.path, c.model);
+      const go = () => { if (scenes.get(id)?.cfg === cfg && el.isConnected) return; const host = fdoc().querySelector(`[data-eid="${id}"]`); if (host) scenes.set(id, { cfg, scene: window.PastaViva3D.mount(host, { editor: true, resolve: (u) => S.folder.urlNow(resolve(S.page.path, u) || '') || u, progress: pinAt }) }); };
+      scenes.delete(id);
+      if (path && S.folder.has(path)) S.folder.url(path).then(go); else go();
+    } catch (e) { console.error(e); }
+  }
+  for (const [id, s] of scenes) if (!live.has(id)) { s.scene.dispose(); scenes.delete(id); }
+}
+/* Cenas presas: mostra um ponto da rolagem por vez, escolhido no controle flutuante. */
+const pinOf = (el) => el?.closest?.('[data-pin]') || null;
+function pinAt(node) { const p = pinOf(source(node)); return p ? S.pins.get(p) ?? 0 : null; }
+let unpose = [];
+function poses() {
+  unpose.forEach((f) => f()); unpose = [];
+  for (const el of fdoc().querySelectorAll('[data-pin] [data-motion]')) {
+    const p = pinAt(el);
+    for (const m of window.PastaViva.read(el)) if (m?.on === 'scroll' && m.frames) try { unpose.push(window.PastaViva.pose(el, m, p)); } catch { /* quadro inválido */ }
+    el.style.pointerEvents = +frame.contentWindow.getComputedStyle(el).opacity < 0.05 ? 'none' : '';
+  }
+}
+
+function layout() {
+  const box = stage.getBoundingClientRect(), pad = S.view ? 0 : 24, top = 34;
+  const availW = Math.max(120, box.width - pad * 2), availH = Math.max(120, box.height - top - (S.view ? 0 : 16));
+  S.scale = Math.min(1, availW / S.width);
+  // Altura parecida com a do aparelho, para medidas em vh saírem como no uso real.
+  const tall = Math.min(availH / S.scale, { pc: 1000, tablet: 1180, celular: 844 }[S.device]);
+  const left = Math.round((box.width - S.width * S.scale) / 2);
+  S.off = { x: left, y: top };
+  for (const f of [frame, viewFrame]) f.style.cssText = `width:${S.width}px;height:${tall}px;transform:scale(${S.scale});left:${left}px;top:${top}px`;
+  drawRuler(left);
+}
+function drawRuler(left) {
+  const r = $('#ruler'), k = S.scale; r.style.left = left + 'px'; r.style.width = S.width * k + 'px';
+  const step = k < 0.35 ? 400 : k < 0.7 ? 200 : 100, marks = [];
+  for (let x = step; x < S.width - 30; x += step) marks.push(h('span.mark', { style: `left:${x * k}px` }, String(x)));
+  const seg = (a, b, d) => (S.width > a ? h('span.seg', { style: `left:${a * k}px;width:${(Math.min(b, S.width) - a) * k}px;background:var(--${d})` }) : null);
+  r.replaceChildren(...[seg(0, CELULAR, 'celular'), seg(CELULAR, TABLET, 'tablet'), seg(TABLET, 9999, 'pc'), ...marks, h('button.grip', { type: 'button', title: 'Arraste para mudar a largura', 'aria-label': `Largura ${S.width} pixels`, onpointerdown: dragWidth, onkeydown: (e) => { const d = { ArrowLeft: -10, ArrowRight: 10 }[e.key]; if (d) { setWidth(S.width + d); $('#ruler .grip').focus(); } } }, `${S.width}`)].filter(Boolean));
+}
+const deviceFor = (w) => (w <= CELULAR ? 'celular' : w <= TABLET ? 'tablet' : 'pc');
+function setWidth(w) {
+  S.width = Math.round(Math.min(2560, Math.max(280, w))); const d = deviceFor(S.width);
+  if (d !== S.device) { S.device = d; renderRight(); }
+  document.body.dataset.device = d; layout(); syncBar();
+}
+function dragWidth(e) {
+  e.preventDefault(); const x0 = e.clientX, w0 = S.width, k = S.scale; document.body.classList.add('dragging');
+  const move = (ev) => setWidth(w0 + ((ev.clientX - x0) * 2) / k);
+  const up = () => { document.body.classList.remove('dragging'); removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
+  addEventListener('pointermove', move); addEventListener('pointerup', up);
+}
+new ResizeObserver(() => S.folder && layout()).observe(stage);
+
+/* ---------- seleção ---------- */
+function select(el, { reveal } = {}) {
+  if (S.editing) finishText();
+  S.sel = el && el.localName !== 'html' ? el : null;
+  const pin = pinOf(el);
+  if (pin && pin !== el) {
+    const own = el.closest('[data-motion]'), m = own && window.PastaViva.read(own).find((x) => x?.on === 'scroll');
+    if (m && pin.contains(own) && (m.from != null || m.to != null)) { const a = m.from ?? 0, b = m.to ?? 100, cur = (S.pins.get(pin) ?? 0) * 100; if (cur < a || cur > b) S.pins.set(pin, (a + b) / 200); }
+  }
+  poses(); renderPanels();
+  if (reveal) shown(el)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+const NAMES = { h1: 'Título 1', h2: 'Título 2', h3: 'Título 3', h4: 'Título 4', h5: 'Título 5', h6: 'Título 6', p: 'Texto', a: 'Link', img: 'Imagem', video: 'Vídeo', section: 'Seção', div: 'Caixa', header: 'Topo', footer: 'Rodapé', nav: 'Menu', main: 'Conteúdo', ul: 'Lista', ol: 'Lista numerada', li: 'Item', button: 'Botão', form: 'Formulário', input: 'Campo', textarea: 'Campo longo', label: 'Rótulo', article: 'Artigo', span: 'Trecho', hr: 'Divisor', body: 'Página', svg: 'Desenho', iframe: 'Incorporado', figure: 'Figura' };
+const nameOf = (el) => (el.hasAttribute('data-scene') ? 'Cena 3D' : el.hasAttribute('data-pin') ? 'Cena presa' : NAMES[el.localName] || el.localName);
+
+const over = $('#over'), selBox = $('#sel'), hoverBox = $('#hov'), dropLine = $('#drop'), tools = $('#tools');
+let hoverEl = null;
+function boxOf(node) { const r = node.getBoundingClientRect(), k = S.scale; return { x: S.off.x + r.left * k, y: S.off.y + r.top * k, w: r.width * k, h: r.height * k }; }
+const setBox = (el, b) => { el.style.transform = `translate(${b.x}px,${b.y}px)`; el.style.width = b.w + 'px'; el.style.height = b.h + 'px'; };
+(function loop() {
+  requestAnimationFrame(loop);
+  if (!S.page || S.view || !fdoc()) return;
+  const n = shown(S.sel); const on = n && S.sel.localName !== 'body';
+  selBox.hidden = !on;
+  if (on) {
+    const b = boxOf(n); setBox(selBox, b);
+    const tw = tools.offsetWidth, th = tools.offsetHeight, W = stage.clientWidth;
+    let ty = b.y - th - 8; if (ty < S.off.y + 4) ty = Math.min(b.y + b.h + 8, stage.clientHeight - th - 8); if (b.y < S.off.y && b.y + b.h > stage.clientHeight - th) ty = S.off.y + 8;
+    tools.style.transform = `translate(${Math.max(6, Math.min(b.x, W - tw - 6))}px,${Math.max(S.off.y + 4, ty)}px)`;
+  }
+  tools.hidden = !on || S.dragging;
+  const hn = hoverEl && hoverEl !== S.sel && !S.dragging && !S.editing ? shown(hoverEl) : null;
+  hoverBox.hidden = !hn; if (hn) setBox(hoverBox, boxOf(hn));
+})();
+function renderTools() {
+  const el = S.sel; if (!el) return;
+  const pin = pinOf(el), par = el.parentElement;
+  const row = S.editing ? [
+    iconBtn('Negrito', 'bold', () => fdoc().execCommand('bold'), { onmousedown: (e) => e.preventDefault() }),
+    iconBtn('Itálico', 'italic', () => fdoc().execCommand('italic'), { onmousedown: (e) => e.preventDefault() }),
+    button('Concluir', null, finishText),
+  ] : [
+    h('span.grab', { draggable: true, title: 'Arraste para mover', ondragstart: (e) => beginDrag(e, { move: el }), ondragend: endDrag }, icon('grip-vertical'), nameOf(el)),
+    par && par.localName !== 'html' && iconBtn('Selecionar o que está em volta', 'corner-left-up', () => select(par)),
+    iconBtn('Mover para cima', 'arrow-up', () => shift(-1)), iconBtn('Mover para baixo', 'arrow-down', () => shift(1)),
+    canType(el) && iconBtn('Editar texto', 'pencil', () => startText(el)),
+    iconBtn('Duplicar', 'copy', duplicate), iconBtn('Remover', 'trash-2', removeSel),
+  ];
+  const slider = pin && !S.editing && h('label.pinrow', 'Rolagem', h('input', { type: 'range', min: 0, max: 100, value: String((S.pins.get(pin) ?? 0) * 100), oninput: (e) => { S.pins.set(pin, e.target.value / 100); poses(); } }));
+  tools.replaceChildren(...[h('div.row', row), slider].filter(Boolean));
+}
+
+/* ---------- eventos dentro da página ---------- */
+function wire(d) {
+  hoverEl = null;
+  d.addEventListener('mousemove', (e) => { hoverEl = source(e.target); });
+  d.addEventListener('mouseleave', () => { hoverEl = null; });
+  d.addEventListener('mousedown', (e) => { if (S.editing && !shown(S.editing)?.contains(e.target)) finishText(); });
+  d.addEventListener('click', (e) => { if (S.editing) return; e.preventDefault(); document.querySelectorAll('.drawer').forEach((x) => x.classList.remove('drawer')); select(source(e.target)); }, true);
+  d.addEventListener('dblclick', (e) => { let el = source(e.target); while (el && !canType(el)) el = el.parentElement; if (el && !S.editing) { e.preventDefault(); select(el); startText(el); } });
+  d.addEventListener('submit', (e) => e.preventDefault());
+  d.addEventListener('keydown', keys);
+  d.addEventListener('dragover', (e) => { if (!S.drag && !e.dataTransfer.types.includes('Files')) return; e.preventDefault(); showDrop(findDrop(e.target, e.clientX, e.clientY)); });
+  d.addEventListener('dragleave', (e) => { if (!e.relatedTarget) showDrop(null); });
+  d.addEventListener('drop', guard(async (e) => {
+    e.preventDefault(); const at = findDrop(e.target, e.clientX, e.clientY); showDrop(null);
+    if (S.drag) return dropAt(at);
+    for (const file of e.dataTransfer.files) { const p = addUpload(file); await insertHtml(IMAGE.test(p) ? imgTag(p) : VIDEO.test(p) ? videoTag(p) : '', at); }
+  }));
+}
+const INLINE = new Set(['b', 'strong', 'i', 'em', 'u', 's', 'a', 'span', 'br', 'small', 'mark', 'sub', 'sup', 'code', 'svg', 'img', 'abbr', 'time', 'wbr']);
+const canType = (el) => el.localName !== 'body' && !el.hasAttribute('data-scene') && !['img', 'video', 'input', 'textarea', 'select', 'svg', 'iframe', 'script', 'style', 'hr', 'br'].includes(el.localName) && !el.closest('svg') && [...el.querySelectorAll('*')].every((c) => INLINE.has(c.localName) || c.closest('svg')) && (el.textContent.trim() !== '' || /^(h\d|p|a|li|span|button|label)$/.test(el.localName));
+function startText(el) {
+  const n = shown(el); if (!n) return;
+  S.editing = el; S.before = n.innerHTML; n.contentEditable = 'true'; frame.contentWindow.focus(); n.focus();
+  const r = fdoc().createRange(); r.selectNodeContents(n); const s = frame.contentWindow.getSelection(); s.removeAllRanges(); s.addRange(r); renderTools();
+}
+function finishText() {
+  const el = S.editing; if (!el) return; S.editing = null;
+  const n = shown(el); if (!n) return; n.contentEditable = 'false'; n.removeAttribute('contenteditable');
+  if (n.innerHTML === S.before) return renderTools();
+  remind();
+  const copy = n.cloneNode(true);
+  // Devolve os endereços originais, que na edição são temporários.
+  for (const c of copy.querySelectorAll('[data-eid]')) { const src = S.page.byEid(c.getAttribute('data-eid')); for (const a of [...c.attributes]) c.removeAttribute(a.name); if (src) for (const a of src.attributes) c.setAttribute(a.name, a.value); }
+  el.innerHTML = copy.innerHTML; S.dirtyPage = true; syncBar(); refresh().then(renderPanels);
+}
+
+/* ---------- adicionar, mover, remover ---------- */
+const BOXES = new Set(['div', 'section', 'main', 'header', 'footer', 'nav', 'article', 'aside', 'form', 'figure', 'ul', 'ol', 'li', 'body', 'label', 'a', 'td']);
+const isBox = (el) => BOXES.has(el.localName) && !el.hasAttribute('data-scene') && !(canType(el) && el.textContent.trim());
+function findDrop(target, x, y) {
+  let el = source(target) || S.page.doc.body;
+  if (S.drag?.move?.contains(el)) el = S.drag.move.parentElement;
+  const n = shown(el); if (!n) return null;
+  if (el.localName === 'body' || el.localName === 'html') return { el: S.page.doc.body, where: 'inside' };
+  const r = n.getBoundingClientRect(), cs = frame.contentWindow.getComputedStyle(n.parentElement);
+  const row = (cs.display.includes('flex') && cs.flexDirection.startsWith('row')) || (cs.display === 'grid' && cs.gridTemplateColumns.split(' ').length > 1);
+  const t = row ? (x - r.left) / r.width : (y - r.top) / r.height;
+  if (isBox(el)) { const edge = Math.min(0.25, 24 / (row ? r.width : r.height)); if (t > edge && t < 1 - edge) return { el, where: 'inside' }; }
+  return { el, where: t < 0.5 ? 'before' : 'after', row };
+}
+function showDrop(d) {
+  dropLine.hidden = !d; if (!d) return;
+  const n = shown(d.el); if (!n) return; const b = boxOf(n);
+  dropLine.className = d.where === 'inside' ? 'in' : '';
+  if (d.where === 'inside') setBox(dropLine, b);
+  else if (d.row) setBox(dropLine, { x: b.x + (d.where === 'after' ? b.w : 0) - 2, y: b.y, w: 4, h: b.h });
+  else setBox(dropLine, { x: b.x, y: b.y + (d.where === 'after' ? b.h : 0) - 2, w: b.w, h: 4 });
+}
+const place = (node, d) => { if (d.where === 'inside') { const last = d.el.localName === 'body' ? [...d.el.children].find((c, i, all) => all.slice(i).every((x) => x.localName === 'script')) : null; d.el.insertBefore(node, last || null); } else d.el[d.where](node); };
+function beginDrag(e, drag) { S.drag = drag; e.dataTransfer.setData('text/plain', 'pastaviva'); e.dataTransfer.effectAllowed = 'copyMove'; setTimeout(() => { S.dragging = true; }); }
+function endDrag() { S.drag = null; S.dragging = false; showDrop(null); }
+const dropAt = guard(async (d) => {
+  const drag = S.drag; endDrag(); if (!d) return;
+  if (drag.block) return addBlock(drag.block, d);
+  if (drag.move && !drag.move.contains(d.el)) await change(() => place(drag.move, d));
+});
+/** Onde um bloco novo entra quando a pessoa só clica nele. */
+function autoSpot(kind) {
+  const body = S.page.doc.body, sel = S.sel;
+  const home = body.querySelector(':scope > main') || body;
+  const end = () => { const f = home === body && [...body.children].find((c) => c.localName === 'footer'); return f ? { el: f, where: 'before' } : { el: home, where: 'inside' }; };
+  if (!sel || sel === body || sel === home) return end();
+  if (kind === 'section') { let t = sel; while (t.parentElement && t.parentElement !== home && t.parentElement !== body) t = t.parentElement; return { el: t, where: 'after' }; }
+  return isBox(sel) ? { el: sel, where: 'inside' } : { el: sel, where: 'after' };
+}
+async function insertHtml(html, spot) {
+  if (!html) return;
+  await change(() => {
+    const holder = S.page.doc.createElement('div'); holder.innerHTML = html; expand(holder);
+    const nodes = [...holder.children]; for (const n of nodes) { place(n, spot); spot = { el: n, where: 'after' }; }
+    S.sel = nodes[nodes.length - 1];
+  });
+  shown(S.sel)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+const rel = (p) => relative(S.page.path, p);
+const imgTag = (p) => `<img src="${rel(p)}" alt="" s="display:block;max-width:100%;height:auto">`;
+const videoTag = (p) => `<video src="${rel(p)}" controls playsinline s="display:block;width:100%"></video>`;
+const addBlock = guard(async (b, spot) => {
+  const [, , html, kind] = b; let out = html;
+  const pick = { imagem: [IMAGE, 'image/*', 'imagem'], video: [VIDEO, 'video/*', 'vídeo'], modelo: [MODEL, '.glb,.gltf', 'modelo 3D'] }[kind];
+  if (pick) {
+    const p = await chooseFile(...pick); if (!p) return;
+    out = kind === 'imagem' ? imgTag(p) : kind === 'video' ? videoTag(p) : html.replace('"model":""', `"model":"${rel(p)}"`);
+  }
+  await insertHtml(out, spot || autoSpot(kind));
+});
+function freshIds(node) { for (const el of [node, ...node.querySelectorAll('[data-e]')]) { const old = el.getAttribute('data-e'); if (old) { const id = newId(); S.styles.copy(old, id); el.setAttribute('data-e', id); S.dirtyStyles = true; } if (el.id) el.removeAttribute('id'); } return node; }
+const okSel = () => S.sel && S.sel.localName !== 'body' && S.page.doc.body.contains(S.sel);
+const duplicate = () => okSel() && change(() => { const c = freshIds(S.sel.cloneNode(true)); S.sel.after(c); S.sel = c; });
+const removeSel = () => okSel() && change(() => { const n = S.sel.nextElementSibling || S.sel.previousElementSibling || S.sel.parentElement; S.sel.remove(); S.sel = n?.localName === 'script' ? null : n; });
+const shift = (d) => { const el = S.sel, o = el && (d < 0 ? el.previousElementSibling : el.nextElementSibling); if (o && o.localName !== 'script') change(() => o[d < 0 ? 'before' : 'after'](el)); };
+let clip = null;
+const copySel = () => { if (okSel()) { clip = S.sel.cloneNode(true); toast('Copiado'); } };
+const paste = () => clip && change(() => { const n = freshIds(S.page.doc.importNode(clip, true)); place(n, S.sel ? (S.sel.localName === 'body' ? { el: S.sel, where: 'inside' } : { el: S.sel, where: 'after' }) : autoSpot()); S.sel = n; });
+
+function keys(e) {
+  if (!S.page || document.querySelector('dialog[open]')) return;
+  const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if (mod && k === 's') { e.preventDefault(); return save(); }
+  if (S.editing) { if (k === 'escape') { e.preventDefault(); finishText(); } else if (k === 'enter' && !e.shiftKey) { e.preventDefault(); fdoc().execCommand('insertLineBreak'); } return; }
+  if (S.view) { if (k === 'escape') toggleView(); return; }
+  if (/^(input|textarea|select)$/.test(e.target.localName) && e.target.ownerDocument === document) return;
+  const map = mod ? { z: e.shiftKey ? redo : undo, y: redo, d: duplicate, c: copySel, v: paste } : e.altKey ? { arrowup: () => shift(-1), arrowdown: () => shift(1) } : { delete: removeSel, backspace: removeSel, escape: () => select(S.sel?.parentElement?.localName === 'html' ? null : S.sel?.parentElement), enter: () => S.sel && canType(S.sel) && startText(S.sel) };
+  if (map[k]) { if (k === 'enter' && e.target.localName === 'button') return; e.preventDefault(); map[k](); }
+}
+document.addEventListener('keydown', keys);
+
+for (const g of selBox.querySelectorAll('i')) g.addEventListener('pointerdown', (e) => {
+  e.preventDefault(); const el = S.sel, n = shown(el), r = n.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, dir = g.dataset.d; document.body.classList.add('dragging');
+  const move = (ev) => { if (dir !== 's') setStyle(el, 'width', Math.max(8, Math.round(r.width + (ev.clientX - x0) / S.scale)) + 'px', 'resize'); if (dir !== 'e') setStyle(el, 'height', Math.max(8, Math.round(r.height + (ev.clientY - y0) / S.scale)) + 'px', 'resize'); };
+  const up = () => { document.body.classList.remove('dragging'); removeEventListener('pointermove', move); removeEventListener('pointerup', up); syncRows(); };
+  addEventListener('pointermove', move); addEventListener('pointerup', up);
+});
+
+/* ---------- arquivos ---------- */
+const slug = (n) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.-]+/g, '-').toLowerCase();
+function addUpload(file) {
+  const n = slug(file.name), dir = IMAGE.test(n) ? 'imagens/' : VIDEO.test(n) ? 'videos/' : MODEL.test(n) ? 'modelos/' : 'arquivos/';
+  const p = S.folder.unused(dir + n); S.folder.setBlob(p, file); syncBar(); return p;
+}
+const upload = (accept, multiple) => new Promise((ok) => { const i = h('input', { type: 'file', accept, multiple, onchange: () => ok([...i.files].map(addUpload)), oncancel: () => ok([]) }); i.click(); });
+async function chooseFile(re, accept, what) {
+  const list = S.folder.list(re).filter((p) => !p.startsWith('pastaviva/'));
+  if (!list.length) return (await upload(accept))[0] || null;
+  let done; const grid = h('div.pick');
+  for (const p of list) {
+    const b = h('button', { type: 'button', title: p, onclick: () => { done = p; grid.closest('dialog').close(); } }, h('span', basename(p)));
+    if (IMAGE.test(p)) S.folder.url(p).then((u) => b.prepend(h('img', { src: u, alt: '' })));
+    grid.append(b);
+  }
+  const r = await dialog(`Escolha o arquivo de ${what}`, grid, [['Cancelar', null], ['Enviar do computador', 'up', 'primary']]);
+  return r === 'up' ? (await upload(accept))[0] || null : done || null;
+}
+const newPage = guard(async () => {
+  const n = await prompt('Nova página', 'Nome da página', 'sobre', 'Criar página'); if (!n) return;
+  const p = S.folder.unused(slug(n.replace(/\.html?$/i, '')) + '.html');
+  importPage(p, BLANK(n.replace(/\.html?$/i, ''))); await openPage(p);
+});
+const editFile = guard(async (p) => {
+  if (p === S.page.path) commitPage();
+  if (p === CSS_PATH && S.dirtyStyles) S.folder.setText(CSS_PATH, S.styles.text());
+  const t = await codeBox(p, await S.folder.text(p), 'Aplicar'); if (t == null) return;
+  if (p === S.page.path) { await change(() => S.page.load(t), { full: true }); S.sel = null; return renderPanels(); }
+  S.folder.setText(p, t); if (p === CSS_PATH) S.styles = Styles.parse(t);
+  await renderAll();
+});
+const deleteFile = guard(async (p) => {
+  if (!(await confirmBox(`Apagar ${basename(p)}?`, S.folder.handle ? 'O arquivo será apagado da pasta no seu computador. Não dá para desfazer.' : 'O arquivo sairá do site.', 'Apagar arquivo'))) return;
+  await S.folder.remove(p);
+  if (p === S.page.path) { S.dirtyPage = false; S.page = null; const l = pagesList(); if (!l.length) { importPage('index.html', BLANK(S.folder.name)); l.push('index.html'); } return openPage(l[0]); }
+  renderLeft();
+});
+
+/* ---------- barra e painéis ---------- */
+function toggleView() { S.view ? closeView() : openView(); }
+const openView = guard(async () => {
+  finishText(); S.view = true; document.body.classList.add('viewing');
+  viewFrame.srcdoc = await viewHtml(S.page, S.folder, S.styles, MOTOR, MOTOR3D); layout(); syncBar(); viewFrame.focus();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) toast('Seu sistema está com animações reduzidas, então o site mostra menos movimento aqui.');
+});
+function closeView() { S.view = false; document.body.classList.remove('viewing'); viewFrame.removeAttribute('srcdoc'); layout(); syncBar(); }
+addEventListener('message', guard(async (e) => {
+  if (e.source !== viewFrame.contentWindow || !e.data?.pastaviva) return;
+  const p = resolve(S.page.path, String(e.data.url || ''));
+  if (e.data.pastaviva === 'go') { const t = [p, p && p + '/index.html', p === '' || p == null ? 'index.html' : null, p + '.html'].find((x) => x && /\.html?$/i.test(x) && S.folder.has(x)); if (t) { await openPage(t); openView(); } else toast('Essa página não existe na pasta.', true); }
+  if (e.data.pastaviva === 'file') viewFrame.contentWindow.postMessage({ pastavivaFile: true, id: e.data.id, blob: p && S.folder.has(p) ? await S.folder.blob(p) : null }, '*');
+}));
+
+function syncBar() {
+  if (!S.page) return;
+  document.body.dataset.device = S.device;
+  const dirty = isDirty();
+  $('#bar').replaceChildren(
+    h('div.brand', 'PastaViva'),
+    h('div.group',
+      h('button.folder', { type: 'button', title: 'Abrir outra pasta', onclick: openPicker }, icon('folder-open'), h('span', S.folder.name)),
+      h('select', { 'aria-label': 'Página', onchange: (e) => (e.target.value === '+' ? (e.target.value = S.page.path, newPage()) : openPage(e.target.value)) }, pagesList().map((p) => h('option', { value: p, selected: p === S.page.path }, p)), h('option', { value: '+' }, 'Nova página…'))),
+    h('div.devices', { role: 'group', 'aria-label': 'Aparelho' }, Object.entries(DEVICES).map(([k, [n, ic, w]]) => h('button.' + k, { type: 'button', 'aria-pressed': String(S.device === k), title: `${n}: ${w} px`, onclick: () => setWidth(w) }, icon(ic), h('span', n)))),
+    h('div.group.end',
+      !S.view && iconBtn('Desfazer (Ctrl+Z)', 'undo-2', undo, { disabled: !S.undo.length }), !S.view && iconBtn('Refazer (Ctrl+Y)', 'redo-2', redo, { disabled: !S.redo.length }),
+      iconBtn('Baixar ZIP do site', 'download', download),
+      button(S.view ? 'Voltar a editar' : 'Visualizar', S.view ? 'pencil' : 'play', toggleView),
+      button(S.folder.handle ? 'Salvar' : 'Salvar ZIP', 'save', save, '.primary', { disabled: !dirty, title: 'Ctrl+S' })));
+  document.title = `${dirty ? '● ' : ''}${S.folder.name} no PastaViva`;
+}
+function renderPanels() { renderLeft(); renderRight(); renderTools(); }
+const renderLeftIf = (t) => S.left === t && renderLeft();
+const tabs = (cur, list, go) => h('div.tabs', { role: 'tablist' }, list.map(([k, n]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(cur === k), onclick: () => go(k) }, n)));
+function keepScroll(panel, ...kids) { const y = panel.lastElementChild?.scrollTop || 0; panel.replaceChildren(...kids); panel.lastElementChild.scrollTop = y; }
+
+function renderLeft() {
+  if (!S.page) return;
+  const body = { add: addPanel, layers: layersPanel, files: filesPanel }[S.left]();
+  const p = $('#left'), same = p.dataset.tab === S.left; p.dataset.tab = S.left;
+  if (!same) p.replaceChildren();
+  keepScroll(p, tabs(S.left, [['add', 'Adicionar'], ['layers', 'Camadas'], ['files', 'Arquivos']], (k) => { S.left = k; renderLeft(); }), h('div.scroll', body));
+}
+const addPanel = () => GROUPS.map(([g, list]) => h('section.blocks', h('h3', g), h('div.grid', list.map((b) => h('button', { type: 'button', draggable: true, title: 'Clique ou arraste para a página', onclick: () => addBlock(b), ondragstart: (e) => beginDrag(e, { block: b }), ondragend: endDrag }, icon(b[1]), h('span', b[0]))))));
+function layersPanel() {
+  for (let p = S.sel?.parentElement; p; p = p.parentElement) S.open.add(p);
+  S.open.add(S.page.doc.body); const out = [];
+  const visit = (el, depth) => {
+    if (['script', 'style', 'link', 'br', 'noscript', 'template'].includes(el.localName) || (depth && el.parentElement.localName === 'svg')) return;
+    const kids = el.localName === 'svg' ? [] : [...el.children].filter((c) => !['script', 'style', 'br'].includes(c.localName)), open = S.open.has(el);
+    const text = el.id ? '#' + el.id : kids.length ? (el.classList[0] ? '.' + el.classList[0] : '') : (el.getAttribute('alt') || el.textContent).trim().slice(0, 28);
+    const row = h('div.layer', { style: `padding-left:${depth * 14 + 4}px`, 'aria-selected': String(el === S.sel), draggable: depth > 0,
+      ondragstart: (e) => beginDrag(e, { move: el }), ondragend: endDrag,
+      ondragover: (e) => { if (!S.drag) return; e.preventDefault(); const r = row.getBoundingClientRect(), t = (e.clientY - r.top) / r.height; row.dataset.drop = !depth || (isBox(el) && t > 0.3 && t < 0.7) ? 'inside' : t < 0.5 ? 'before' : 'after'; },
+      ondragleave: () => delete row.dataset.drop, ondrop: (e) => { e.preventDefault(); dropAt({ el, where: row.dataset.drop }); } },
+    kids.length ? iconBtn(open ? 'Recolher' : 'Expandir', open ? 'chevron-down' : 'chevron-right', () => { open ? S.open.delete(el) : S.open.add(el); renderLeft(); }) : h('span.gap'),
+    h('button.name', { type: 'button', onclick: () => select(el, { reveal: true }) }, nameOf(el), text && h('small', text)));
+    out.push(row); if (open) kids.forEach((k) => visit(k, depth + 1));
+  };
+  visit(S.page.doc.body, 0);
+  return h('div.layers', out);
+}
+function filesPanel() {
+  const own = (p) => p.startsWith('pastaviva/');
+  const row = (p) => h('div.file', { 'aria-selected': String(p === S.page.path) }, h('button.name', { type: 'button', title: p, onclick: guard(() => (/\.html?$/i.test(p) ? openPage(p) : TEXT.test(p) ? editFile(p) : IMAGE.test(p) ? insertHtml(imgTag(p), autoSpot()) : VIDEO.test(p) ? insertHtml(videoTag(p), autoSpot()) : null)) }, icon(IMAGE.test(p) ? 'image' : VIDEO.test(p) ? 'video' : MODEL.test(p) ? 'box' : TEXT.test(p) ? 'file-code' : 'file'), h('span', p), S.folder.files.get(p).dirty && h('b', { title: 'Ainda não salvo' }, '●')),
+    TEXT.test(p) && iconBtn('Editar código', 'code', () => editFile(p)), !own(p) && iconBtn('Apagar', 'trash-2', () => deleteFile(p)));
+  const pages = pagesList(), rest = S.folder.list().filter((p) => !pages.includes(p) && !own(p));
+  return [h('div.pair', button('Nova página', 'plus', newPage), button('Enviar arquivos', 'upload', guard(async () => { await upload('', true); renderLeft(); }))),
+    h('h3', 'Páginas'), pages.map(row), rest.length ? h('h3', 'Arquivos do site') : null, rest.slice(0, 400).map(row),
+    S.folder.list().some(own) && h('details', h('summary', 'Criados pelo PastaViva'), S.folder.list().filter(own).map(row))];
+}
+
+let rows = [];
+const syncRows = () => rows.forEach((f) => f());
+function renderRight() {
+  if (!S.page) return; rows = [];
+  const p = $('#right'), el = S.sel;
+  if (!el) return keepScroll(p, h('div.head', h('strong', 'Página')), h('div.scroll', pagePanel()));
+  const body = { style: stylePanel, content: contentPanel, motion: motionPanel }[S.right](el);
+  if (p.dataset.tab !== S.right) p.replaceChildren(); p.dataset.tab = S.right;
+  keepScroll(p, tabs(S.right, [['style', 'Estilo'], ['content', 'Conteúdo'], ['motion', 'Animação']], (k) => { S.right = k; renderRight(); }), h('div.scroll', body));
+}
+const field = (label, control, hint) => h('label.field', h('span', label), control, hint && h('small', hint));
+const textIn = (value, onchange, extra = {}) => h('input', { type: 'text', value: value ?? '', onchange: (e) => onchange(e.target.value.trim()), ...extra });
+const selectIn = (value, options, onchange) => h('select', { onchange: (e) => onchange(e.target.value) }, options.map(([v, n]) => h('option', { value: v, selected: String(v) === String(value ?? '') }, n)));
+const check = (label, on, onchange) => h('label.check', h('input', { type: 'checkbox', checked: !!on, onchange: (e) => onchange(e.target.checked) }), label);
+const colorIn = (value, oninput) => { const t = h('input', { type: 'text', value: value || '', onchange: () => { oninput(t.value.trim()); c.value = hex(t.value) || c.value; } }), c = h('input', { type: 'color', value: hex(value) || '#000000', 'aria-label': 'Escolher cor', oninput: () => { t.value = c.value; oninput(c.value); } }); return h('span.color', c, t); };
+const cx = document.createElement('canvas').getContext('2d');
+function hex(v) { if (!v) return null; cx.fillStyle = '#010203'; cx.fillStyle = v; const s = cx.fillStyle; if (s[0] === '#') return s === '#010203' && !/010203/.test(v) ? null : s; const m = s.match(/[\d.]+/g); return m && m.length >= 3 ? '#' + m.slice(0, 3).map((n) => (+n | 0).toString(16).padStart(2, '0')).join('') : null; }
+
+function pagePanel() {
+  const d = S.page.doc, meta = d.head.querySelector('meta[name="description"]');
+  return [h('p.hint', 'Clique em algo na página para editar. Dois cliques editam o texto.'),
+    field('Título na aba', textIn(d.title, (v) => change(() => { d.title = v; }, { panels: false }))),
+    field('Descrição para buscadores', h('textarea', { rows: 3, value: meta?.content || '', onchange: (e) => change(() => { let m = meta || d.head.querySelector('meta[name="description"]'); if (!m) { m = d.createElement('meta'); m.name = 'description'; d.head.append(m, '\n'); } m.content = e.target.value; }, { panels: false }) })),
+    field('Idioma', textIn(d.documentElement.lang, (v) => change(() => { d.documentElement.lang = v; }, { panels: false }))),
+    h('div.pair', button('Estilo da página', null, () => { S.right = 'style'; select(d.body); }), button('Ver código', 'code', () => editFile(S.page.path)))];
+}
+
+/* ---------- painel de estilo ---------- */
+const bucket = () => (S.hover ? 'hover' : S.device);
+function setStyle(el, prop, value, key) {
+  if (key !== 'silent') remind(key || `${prop}`);
+  const n = shown(el), b = bucket(); let id = el.getAttribute('data-e');
+  if (!id) { id = newId(); el.setAttribute('data-e', id); n?.setAttribute('data-e', id); S.dirtyPage = true; }
+  const inline = el.style?.getPropertyValue(prop);
+  if (inline) { if (b !== 'pc' && S.styles.get(id, 'pc', prop) == null) S.styles.put(id, 'pc', prop, inline); el.style.removeProperty(prop); n?.style.removeProperty(prop); if (!el.getAttribute('style')) el.removeAttribute('style'); S.dirtyPage = true; }
+  S.styles.put(id, b, prop, value); S.dirtyStyles = true; refreshCss(); syncBar();
+}
+const found = (el, prop) => { const id = el.getAttribute('data-e'); const r = id && S.styles.lookup(id, bucket(), prop); if (r) return r; const i = el.style?.getPropertyValue(prop); return i ? { value: i, from: 'inline' } : null; };
+const RAW = /^(opacity|z-index|font-weight|line-height|flex-grow|flex-shrink|order)$/;
+function styleRow(el, label, prop, type, opts) {
+  const dot = h('button.dot', { type: 'button', onclick: () => { setStyle(el, prop, ''); syncRows(); } });
+  const put = (v) => { if (type === 'n' && /^-?[\d.]+$/.test(v) && !RAW.test(prop) && +v !== 0) v += 'px'; setStyle(el, prop, v); syncRows(); };
+  let ctl, get;
+  if (type === 'c') { ctl = colorIn('', put); get = (v, c) => { const [a, t] = ctl.children; a.value = hex(v || c) || '#000000'; if (document.activeElement !== t) t.value = v; t.placeholder = c; }; }
+  else if (type === 's') { ctl = selectIn('', [['', ''], ...opts], put); get = (v, c) => { if (v && ![...ctl.options].some((o) => o.value === v)) ctl.append(h('option', { value: v }, v)); ctl.value = v; ctl.options[0].textContent = opts.find(([k]) => k === c)?.[1] || 'Padrão'; }; }
+  else if (type === 'seg') { ctl = h('span.seg-ctl', opts.map(([v, ic, n]) => iconBtn(n, ic, () => put(v), { value: v }))); get = (v, c) => [...ctl.children].forEach((b) => b.setAttribute('aria-pressed', String(b.value === (v || c)))); }
+  else { ctl = textIn('', put, { onkeydown: (e) => { const d = { ArrowUp: 1, ArrowDown: -1 }[e.key], m = (e.target.value || e.target.placeholder).match(/^(-?[\d.]+)([a-z%]*)$/i); if (!d || type !== 'n' || !m) return; e.preventDefault(); const st = RAW.test(prop) && prop !== 'z-index' && prop !== 'font-weight' ? 0.05 : e.shiftKey ? 10 : 1; const v = +(+m[1] + d * st).toFixed(3) + m[2]; e.target.value = v; put(v); } }); get = (v, c) => { if (document.activeElement !== ctl || ctl.value !== v) ctl.value = v; ctl.placeholder = c; }; }
+  const sync = () => {
+    const f = found(el, prop), n = shown(el), c = n ? frame.contentWindow.getComputedStyle(n).getPropertyValue(prop) : '';
+    get(f?.value || '', c); const mine = f && f.from === bucket(); dot.dataset.from = f?.from || ''; dot.disabled = !mine;
+    dot.title = mine ? 'Limpar este valor' : f ? `Vem de: ${f.from === 'inline' ? 'página' : f.from === 'hover' ? 'ao passar o mouse' : DEVICES[f.from][0]}` : 'Sem valor próprio'; dot.setAttribute('aria-label', dot.title);
+  };
+  rows.push(sync); sync();
+  return h('div.srow', dot, h('span', label), ctl);
+}
+const GOOGLE = ['Archivo', 'Bricolage Grotesque', 'DM Sans', 'Fraunces', 'Inter', 'Lora', 'Manrope', 'Montserrat', 'Newsreader', 'Outfit', 'Playfair Display', 'Poppins', 'Rubik', 'Space Grotesk', 'Syne', 'Work Sans'];
+const FONTS = [['system-ui, sans-serif', 'Do sistema'], ['Georgia, serif', 'Georgia'], ['Arial, sans-serif', 'Arial'], ['monospace', 'Monoespaçada'], ...GOOGLE.map((f) => [`'${f}', sans-serif`, f])];
+function fontRow(el) {
+  const row = styleRow(el, 'Fonte', 'font-family', 's', FONTS), s = $('select', row);
+  s.addEventListener('change', () => {
+    const f = GOOGLE.find((g) => s.value.startsWith(`'${g}'`)), q = f?.replace(/ /g, '+'), head = S.page.doc.head;
+    if (!f || [...head.querySelectorAll('link[href]')].some((l) => l.getAttribute('href').includes('family=' + q))) return;
+    const l = S.page.doc.createElement('link'); l.rel = 'stylesheet'; l.setAttribute('href', `https://fonts.googleapis.com/css2?family=${q}:wght@400;500;600;700&display=swap`); head.append(l, '\n'); S.dirtyPage = true;
+    fdoc().head.append(fdoc().importNode(l, true)); syncBar();
+  });
+  return row;
+}
+const SIDES = [['top', 'Cima'], ['right', 'Direita'], ['bottom', 'Baixo'], ['left', 'Esquerda']];
+function stylePanel(el) {
+  const R = (...a) => styleRow(el, ...a), id = el.getAttribute('data-e');
+  const sec = (name, ...kids) => { const d = h('details', { open: !S.closed.has(name), ontoggle: () => (d.open ? S.closed.delete(name) : S.closed.add(name)) }, h('summary', name), kids); return d; };
+  const align = [['flex-start', 'Início'], ['center', 'Centro'], ['flex-end', 'Fim'], ['stretch', 'Esticar']];
+  const bg = async () => { const p = await chooseFile(IMAGE, 'image/*', 'imagem'); if (!p) return; setStyle(el, 'background-image', `url("${relative(CSS_PATH, p)}")`); setStyle(el, 'background-size', 'cover', 'silent'); setStyle(el, 'background-position', 'center', 'silent'); syncRows(); };
+  const css = h('textarea.code', { rows: 6, spellcheck: false, placeholder: 'propriedade: valor;', 'aria-label': 'CSS livre', onchange: () => { remind(); const cur = S.styles.rules.get(el.getAttribute('data-e'))?.[bucket()] || {}, next = declarations(css.value); for (const k of Object.keys(cur)) if (!next.some(([n]) => n === k)) setStyle(el, k, '', 'silent'); next.forEach(([k, v]) => setStyle(el, k, v, 'silent')); syncRows(); } });
+  rows.push(() => { if (document.activeElement !== css) css.value = Object.entries(S.styles.rules.get(el.getAttribute('data-e'))?.[bucket()] || {}).map(([k, v]) => `${k}: ${v};`).join('\n'); });
+  const out = [
+    h('div.scope', h('span', S.hover ? 'Editando: ao passar o mouse' : `Editando: ${DEVICES[S.device][0]}`), h('small', S.hover ? 'Vale quando o mouse está em cima.' : S.device === 'pc' ? 'Vale para todos, até o tablet ou o celular mudar.' : S.device === 'tablet' ? 'Vale em telas até 1024 px.' : 'Vale em telas até 640 px.'), check('Ao passar o mouse', S.hover, (v) => { S.hover = v; renderRight(); })),
+    h('div.vis', h('span', 'Mostrar em'), Object.entries(DEVICES).map(([k, [n]]) => { const own = id && S.styles.get(id, k, 'display'), hid = id ? S.styles.lookup(id, k, 'display')?.value === 'none' : false; return check(n, !hid, (v) => { const [d, hv] = [S.device, S.hover]; remind(); S.hover = false; S.device = k; const base = (v && k !== 'pc' && (S.styles.get(el.getAttribute('data-e'), 'pc', 'display') || 'revert')) || ''; if (k === 'pc' && !v) for (const o of ['tablet', 'celular']) { S.device = o; if (found(el, 'display')?.value !== 'none' && S.styles.get(el.getAttribute('data-e'), o, 'display') == null) setStyle(el, 'display', S.styles.get(el.getAttribute('data-e'), 'pc', 'display') || 'revert', 'silent'); } S.device = k; setStyle(el, 'display', v ? (own === 'none' && S.styles.lookup(id, k === 'celular' ? 'tablet' : 'pc', 'display')?.value !== 'none' ? '' : base) : 'none', 'silent'); S.device = d; S.hover = hv; renderRight(); }); })),
+    sec('Texto', fontRow(el), R('Tamanho', 'font-size', 'n'), R('Peso', 'font-weight', 's', [['300', 'Leve'], ['400', 'Normal'], ['500', 'Médio'], ['600', 'Seminegrito'], ['700', 'Negrito'], ['800', 'Extra']]), R('Cor', 'color', 'c'), R('Altura da linha', 'line-height', 'n'), R('Entre letras', 'letter-spacing', 'n'), R('Alinhar', 'text-align', 'seg', [['left', 'align-left', 'Esquerda'], ['center', 'align-center', 'Centro'], ['right', 'align-right', 'Direita']])),
+    sec('Fundo', R('Cor', 'background-color', 'c'), R('Imagem ou degradê', 'background-image', 't'), button('Escolher imagem', 'image', guard(bg)), R('Ajuste', 'background-size', 's', [['cover', 'Cobrir'], ['contain', 'Caber'], ['auto', 'Original']])),
+    sec('Tamanho', R('Largura', 'width', 'n'), R('Largura máxima', 'max-width', 'n'), R('Altura', 'height', 'n'), R('Altura mínima', 'min-height', 'n'), ['img', 'video'].includes(el.localName) && R('Encaixe', 'object-fit', 's', [['cover', 'Cobrir'], ['contain', 'Caber'], ['fill', 'Esticar']]), R('O que sobra', 'overflow', 's', [['visible', 'Aparece'], ['hidden', 'Corta'], ['auto', 'Rola']])),
+    sec('Espaço', h('h4', 'Dentro'), SIDES.map(([s, n]) => R(n, 'padding-' + s, 'n')), h('h4', 'Fora'), SIDES.map(([s, n]) => R(n, 'margin-' + s, 'n'))),
+    sec('Disposição', R('Tipo', 'display', 's', [['block', 'Bloco'], ['flex', 'Em linha (flex)'], ['grid', 'Grade'], ['inline-block', 'Junto ao texto'], ['none', 'Escondido']]), R('Direção', 'flex-direction', 's', [['row', 'Lado a lado'], ['column', 'Um embaixo do outro']]), R('Colunas', 'grid-template-columns', 's', [['1fr', '1'], ['1fr 1fr', '2'], ['repeat(3, 1fr)', '3'], ['repeat(4, 1fr)', '4']]), R('Distância', 'gap', 'n'), R('Distribuir', 'justify-content', 's', [...align.slice(0, 3), ['space-between', 'Separar'], ['space-around', 'Espalhar']]), R('Alinhar itens', 'align-items', 's', align), R('Quebrar linha', 'flex-wrap', 's', [['nowrap', 'Não'], ['wrap', 'Sim']])),
+    sec('Borda', R('Cantos', 'border-radius', 'n'), R('Espessura', 'border-width', 'n'), R('Tipo', 'border-style', 's', [['none', 'Sem borda'], ['solid', 'Contínua'], ['dashed', 'Tracejada'], ['dotted', 'Pontilhada']]), R('Cor', 'border-color', 'c')),
+    sec('Efeitos', R('Opacidade', 'opacity', 'n'), R('Sombra', 'box-shadow', 's', [['none', 'Sem sombra'], ['0 2px 6px rgba(18,33,29,.18)', 'Perto'], ['0 12px 32px rgba(18,33,29,.22)', 'Média'], ['0 32px 80px rgba(18,33,29,.32)', 'Longe']]), R('Giro', 'rotate', 't'), R('Filtro', 'filter', 't'), R('Transição', 'transition', 's', [['all 0.2s', 'Rápida'], ['all 0.5s', 'Lenta']])),
+    sec('Posição', R('Modo', 'position', 's', [['static', 'Normal'], ['relative', 'Relativa'], ['absolute', 'Livre'], ['sticky', 'Gruda ao rolar'], ['fixed', 'Fixa na tela']]), SIDES.map(([s, n]) => R(n, s, 'n')), R('Camada', 'z-index', 'n')),
+    sec('CSS livre', css),
+  ];
+  syncRows(); return out;
+}
+
+/* ---------- painel de conteúdo ---------- */
+const setAttr = (el, name, v, key) => change(() => { if (v === '' || v == null || v === false) el.removeAttribute(name); else el.setAttribute(name, v === true ? '' : v); }, { key, panels: false });
+const TAGS = [['h1', 'Título 1'], ['h2', 'Título 2'], ['h3', 'Título 3'], ['h4', 'Título 4'], ['p', 'Texto'], ['div', 'Caixa'], ['span', 'Trecho'], ['section', 'Seção'], ['header', 'Topo'], ['footer', 'Rodapé'], ['article', 'Artigo'], ['a', 'Link'], ['button', 'Botão']];
+function retag(el, tag) { change(() => { const n = S.page.doc.createElement(tag); for (const a of el.attributes) n.setAttribute(a.name, a.value); n.append(...el.childNodes); el.replaceWith(n); S.sel = n; }); }
+function contentPanel(el) {
+  const t = el.localName, A = (label, name, hint) => field(label, textIn(el.getAttribute(name), (v) => setAttr(el, name, v)), hint), out = [];
+  if (canType(el) && !el.children.length) out.push(field('Texto', h('textarea', { rows: 3, value: el.textContent, onchange: (e) => change(() => { el.textContent = e.target.value; }, { panels: false }) })));
+  if (TAGS.some(([k]) => k === t) && !el.hasAttribute('data-scene')) out.push(field('Tipo', selectIn(t, TAGS, (v) => retag(el, v))));
+  if (t === 'a') out.push(field('Leva para', textIn(el.getAttribute('href'), (v) => setAttr(el, 'href', v), { list: 'links' }), 'Página, #seção, site ou mailto:'), h('datalist', { id: 'links' }, [...pagesList().map(rel), ...[...S.page.doc.querySelectorAll('body [id]')].map((x) => '#' + x.id)].map((v) => h('option', { value: v }))), check('Abrir em outra aba', el.getAttribute('target') === '_blank', (v) => setAttr(el, 'target', v ? '_blank' : '')));
+  if (t === 'img' || t === 'video') {
+    const re = t === 'img' ? [IMAGE, 'image/*', 'imagem'] : [VIDEO, 'video/*', 'vídeo'];
+    out.push(A('Endereço', 'src'), button('Trocar arquivo', t === 'img' ? 'image' : 'video', guard(async () => { const p = await chooseFile(...re); if (p) await change(() => { el.setAttribute('src', rel(p)); el.removeAttribute('srcset'); }); })));
+    if (t === 'img') out.push(A('Descrição da imagem', 'alt', 'Lida por quem não vê a imagem.'));
+    else out.push(...[['controls', 'Mostrar controles'], ['autoplay', 'Tocar sozinho'], ['muted', 'Sem som'], ['loop', 'Repetir']].map(([k, n]) => check(n, el.hasAttribute(k), (v) => setAttr(el, k, v))));
+  }
+  if (t === 'input' || t === 'textarea') out.push(A('Nome do campo', 'name'), A('Dica dentro do campo', 'placeholder'), check('Obrigatório', el.hasAttribute('required'), (v) => setAttr(el, 'required', v)));
+  if (t === 'form') out.push(A('Enviar para', 'action', 'Um site sem servidor precisa de um serviço de formulário ou mailto:.'));
+  if (t === 'iframe') out.push(A('Endereço', 'src'));
+  if (el.hasAttribute('data-scene')) out.push(...scenePanel(el));
+  if (['section', 'header', 'div', 'article'].includes(t) && !el.hasAttribute('data-scene')) {
+    const off = (el.getAttribute('data-pin-off') || '').split(' ').filter(Boolean);
+    out.push(h('h4', 'Prender na tela'), check('Parar aqui enquanto a pessoa rola', el.hasAttribute('data-pin'), (v) => change(() => { v ? el.setAttribute('data-pin', '150') : (el.removeAttribute('data-pin'), el.removeAttribute('data-pin-off')); })));
+    if (el.hasAttribute('data-pin')) out.push(field('Por quanto tempo (% da tela)', textIn(el.getAttribute('data-pin'), (v) => setAttr(el, 'data-pin', String(Math.max(0, parseFloat(v) || 0))))), devicesRow(off, (l) => setAttr(el, 'data-pin-off', l.join(' '))));
+  }
+  out.push(h('h4', 'Avançado'), t !== 'body' && field('Identificador', textIn(el.id, (v) => setAttr(el, 'id', slug(v))), 'Use em links como #identificador.'), A('Classes', 'class'));
+  if (t !== 'body') out.push(button('Editar HTML', 'code', guard(async () => { const v = await codeBox('Editar HTML', el.outerHTML, 'Aplicar'); if (v != null) await change(() => { const b = S.page.doc.createElement('div'); b.innerHTML = v; const f = b.firstElementChild; el.replaceWith(...b.childNodes); S.sel = f; }); })));
+  return out;
+}
+const devicesRow = (off, set) => h('div.vis', h('span', 'Funciona em'), Object.entries(DEVICES).map(([k, [n]]) => check(n, !off.includes(k), (v) => { off = v ? off.filter((x) => x !== k) : [...off, k]; set(off); })));
+const RANGES = [['entrada', 'Enquanto entra na tela'], ['passagem', 'Do começo ao fim da passagem'], ['saida', 'Enquanto sai da tela'], ['pagina', 'Página inteira']];
+function scenePanel(el) {
+  let c = {}; try { c = JSON.parse(el.getAttribute('data-scene')); } catch { /* começa vazia */ }
+  const s = (c.scroll ||= {});
+  const put = (panels, key) => change(() => el.setAttribute('data-scene', JSON.stringify(c)), { panels, key });
+  const N = (label, o, k, d, hint) => field(label, textIn(o[k] ?? d, (v) => { o[k] = parseFloat(v.replace(',', '.')) || 0; put(false); }), hint);
+  const points = c.type === 'particulas' || c.type === 'ondas', out = [h('h4', 'Cena 3D'), field('Objeto', selectIn(c.type, Object.entries(SCENES), (v) => { c.type = v; if (v === 'codigo' && !el.querySelector('script')) { const x = S.page.doc.createElement('script'); x.type = 'text/pastaviva-cena'; x.textContent = '\nreturn (tempo, scroll) => {};\n'; el.append(x); } put(true); }))];
+  if (c.type === 'modelo') out.push(button(c.model ? `Trocar ${basename(c.model)}` : 'Escolher modelo', 'package', guard(async () => { const p = await chooseFile(MODEL, '.glb,.gltf', 'modelo 3D'); if (p) { c.model = rel(p); put(true); } })), h('p.hint', 'O modelo aparece aqui e no site publicado. Abrindo o index.html direto da pasta, o navegador bloqueia modelos.'));
+  if (c.type === 'codigo') out.push(button('Editar código three.js', 'braces', guard(async () => { const x = el.querySelector('script'); const v = await codeBox('Código three.js', x?.textContent || '', 'Aplicar'); if (v != null) await change(() => { const y = x || S.page.doc.createElement('script'); y.type = 'text/pastaviva-cena'; y.textContent = v; if (!x) el.append(y); }); })), h('p.hint', 'O código roda em Visualizar.'));
+  if (!['modelo', 'codigo'].includes(c.type)) out.push(field('Cor', colorIn(c.color, (v) => { c.color = v; put(false, 'scene-color'); })));
+  if (c.type === 'planeta') out.push(field('Segunda cor', colorIn(c.color2, (v) => { c.color2 = v; put(false, 'scene-color2'); })), N('Direção da luz (graus)', c, 'light', 45));
+  if (!points && !['modelo', 'codigo', 'planeta'].includes(c.type)) out.push(field('Material', selectIn(c.material || 'metal', [['metal', 'Metal'], ['vidro', 'Vidro'], ['fosco', 'Fosco'], ['facetado', 'Facetado'], ['arame', 'Arame']], (v) => { c.material = v; put(false); })));
+  if (points) out.push(N('Quantidade', c, 'count', c.type === 'ondas' ? 6000 : 2500));
+  out.push(N('Tamanho', c, 'size', 1), N('Giro automático', c, 'spin', 0.3), N('Inclinação (graus)', c, 'tilt', 0), N('Posição horizontal (−50 a 50)', c, 'x', 0), N('Posição vertical (−50 a 50)', c, 'y', 0), check('Acompanhar o mouse', c.mouse, (v) => { c.mouse = v; put(false); }),
+    h('h4', 'Com a rolagem'), check('Mexer conforme a pessoa rola', s.on, (v) => { s.on = v; if (v) { s.range ||= 'passagem'; s.rot ??= 180; } put(true); }));
+  if (s.on) out.push(field('Quando', selectIn(s.range, RANGES, (v) => { s.range = v; put(false); })), N('Girar (graus)', s, 'rot', 0), N('Tamanho no fim (1 é igual)', s, 'zoom', 1), N('Horizontal no fim', s, 'x', c.x || 0), N('Vertical no fim', s, 'y', c.y || 0), c.type === 'planeta' && N('Girar a luz (graus)', s, 'light', 0));
+  return out;
+}
+
+/* ---------- painel de animação ---------- */
+const TRIGGERS = [['view', 'Ao aparecer na tela'], ['load', 'Ao abrir a página'], ['scroll', 'Junto com a rolagem'], ['hover', 'Ao passar o mouse'], ['click', 'Ao clicar']];
+const PROPS = [['x', 'X'], ['y', 'Y'], ['s', 'Escala'], ['r', 'Giro'], ['rx', 'Giro X'], ['ry', 'Giro Y'], ['o', 'Opacidade'], ['b', 'Desfoque'], ['clip', 'Cortina %'], ['bg', 'Fundo'], ['c', 'Cor']];
+function motionPanel(el) {
+  const list = window.PastaViva.read(el).filter(Boolean);
+  const put = (panels = false) => change(() => { list.length ? el.setAttribute('data-motion', JSON.stringify(list)) : el.removeAttribute('data-motion'); }, { panels });
+  const add = (on) => { const scroll = on === 'scroll'; const p = scroll ? SCROLL_PRESETS.surgir : on === 'hover' ? PRESETS.levantar : PRESETS.subir; list.push({ on, frames: structuredClone(p[1]), ...(scroll ? { range: p[2] } : { dur: on === 'hover' ? 250 : 800, ease: 'suave' }) }); put(true); };
+  const cards = list.map((m, i) => {
+    const scroll = m.on === 'scroll', lib = scroll ? SCROLL_PRESETS : PRESETS, cur = Object.entries(lib).find(([, p]) => JSON.stringify(p[1]) === JSON.stringify(m.frames))?.[0] || '';
+    const N = (label, k, d) => field(label, textIn(m[k] ?? d, (v) => { m[k] = parseFloat(v.replace(',', '.')) || 0; put(); }, { inputMode: 'decimal' }));
+    return h('div.motion',
+      h('div.mhead', button('Testar', 'play', () => testMotion(el, m)), iconBtn('Remover animação', 'trash-2', () => { list.splice(i, 1); put(true); })),
+      field('Quando', selectIn(m.on, TRIGGERS, (v) => { const was = m.on === 'scroll', now = v === 'scroll'; m.on = v; if (was !== now) { const p = now ? SCROLL_PRESETS.surgir : PRESETS.subir; m.frames = structuredClone(p[1]); if (now) m.range = p[2]; } put(true); })),
+      field('Movimento', selectIn(cur, [...(cur ? [] : [['', 'Personalizado']]), ...Object.entries(lib).map(([k, p]) => [k, p[0]])], async (v) => { m.frames = structuredClone(lib[v][1]); if (scroll) m.range = lib[v][2]; await put(true); testMotion(el, m); })),
+      scroll ? [field('Trecho da rolagem', pinOf(el) ? h('p.hint', 'Segue a cena presa em volta.') : selectIn(m.range, RANGES, (v) => { m.range = v; put(); })), h('div.pair', N('Começa em %', 'from', 0), N('Termina em %', 'to', 100))]
+        : [h('div.pair', N('Duração (ms)', 'dur', 800), N('Espera (ms)', 'delay', 0)), field('Ritmo', selectIn(m.ease || 'suave', [['suave', 'Suave'], ['linear', 'Constante'], ['acelera', 'Acelera'], ['vaivem', 'Vai e vem'], ['mola', 'Mola']], (v) => { m.ease = v; put(); })), field('Repetir', selectIn(m.repeat ?? 1, [[1, 'Uma vez'], [2, '2 vezes'], [3, '3 vezes'], [0, 'Sem parar']], (v) => { m.repeat = +v; put(); })), check('Voltar pelo mesmo caminho', m.alternate, (v) => { m.alternate = v; put(); }), m.on === 'view' && check('Repetir toda vez que aparecer', m.once === false, (v) => { m.once = !v; put(); })],
+      field('Animar', selectIn(m.split || '', [['', 'O elemento inteiro'], ['palavras', 'Palavra por palavra'], ['letras', 'Letra por letra'], ['filhos', 'Cada item de dentro']], (v) => { if (v) { m.split = v; m.stagger ||= 80; } else delete m.split; put(true); })),
+      m.split && !scroll && N('Intervalo entre partes (ms)', 'stagger', 80),
+      devicesRow(m.off || [], (l) => { m.off = l; put(); }),
+      h('details', { open: S.frames, ontoggle: (e) => { S.frames = e.target.open; } }, h('summary', 'Quadros'), m.frames.map((f, fi) => h('div.kf', h('div.mhead', h('label', 'Em', textIn(f.at, (v) => { f.at = Math.min(100, Math.max(0, parseFloat(v) || 0)); m.frames.sort((a, b) => a.at - b.at); put(true); }), '%'), m.frames.length > 2 && iconBtn('Remover quadro', 'x', () => { m.frames.splice(fi, 1); put(true); })),
+        h('div.kgrid', PROPS.map(([k, n]) => h('label', n, textIn(f[k], (v) => { if (v === '') delete f[k]; else f[k] = ['x', 'y', 'bg', 'c'].includes(k) ? v : parseFloat(v.replace(',', '.')) || 0; put(); })))))),
+      button('Adicionar quadro', 'plus', () => { const a = m.frames, l = a[a.length - 1], p = a[a.length - 2] || { at: 0 }; a.splice(-1, 0, { ...l, at: Math.round((p.at + l.at) / 2) }); put(true); })));
+  });
+  return [list.length ? null : h('p.hint', 'Este elemento ainda não tem animação.'), cards, h('h4', 'Adicionar animação'), h('div.triggers', TRIGGERS.map(([k, n]) => button(n, 'plus', () => add(k))))];
+}
+async function testMotion(el, m) { const n = shown(el); if (!n) return; n.scrollIntoView({ block: 'nearest' }); unpose.forEach((f) => f()); unpose = []; await window.PastaViva.play(n, m); poses(); }
+
+/* ---------- início ---------- */
+$('#open').addEventListener('click', openPicker);
+$('#example').addEventListener('click', guard(async () => { const f = Folder.fromTexts('noite-clara', {}); S.folder = f; S.styles = new Styles(); importPage('index.html', EXAMPLE); f.setText(CSS_PATH, S.styles.text()); await start(f); }));
+$('#tabs-mobile').append(button('Adicionar', 'plus', () => { $('#left').classList.toggle('drawer'); $('#right').classList.remove('drawer'); }), button('Editar', 'settings-2', () => { $('#right').classList.toggle('drawer'); $('#left').classList.remove('drawer'); }));
+if (embedded) {
+  $('#support').textContent = 'O editor está aberto dentro de outro aplicativo, que não deixa gravar em pastas. Baixe o arquivo pastaviva.html e abra no Chrome ou no Edge. Aqui você pode abrir uma cópia da pasta para testar.';
+  $('#open').textContent = 'Abrir uma cópia da pasta';
+} else if (!canPick) $('#support').textContent = 'Neste navegador o site é salvo como ZIP. Para gravar direto na pasta, use o Chrome ou o Edge no computador.';
+else recall().then((handle) => { if (handle) { const b = $('#last'); b.hidden = false; b.append(` ${handle.name}`); b.addEventListener('click', () => openLast(handle)); } });
+window.__pastaviva = S;
