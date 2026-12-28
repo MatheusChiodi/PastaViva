@@ -35,4 +35,8 @@ export const ext = {
   click: [],
   /** Ajuste de medidas ao esticar: (el, largura, altura, lado) => [largura, altura]; e ao soltar: () => void */
   resize: [], resized: [],
+  /** Página em edição: { loaded(html), refreshed(), css(texto), posed(), tick() }, todos opcionais. tick roda a cada quadro */
+  frame: [],
+  /** Disposição da área de edição: () => true se posicionou o #frame no lugar do editor */
+  layout: [],
 };
