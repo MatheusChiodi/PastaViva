@@ -2,12 +2,14 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { lerp, num, material, GEOMETRY, planetTexture, liquid, points } from './formas3d.js';
+import { lerp, num, material, GEOMETRY, planetTexture, liquid, points, tint, useTheme } from './formas3d.js';
 import { Cena, buildObject, sampleFrames, openModel, loadGltf, track, mountCena } from './cena.js';
 
 export function mount(el, opts = {}) {
   let host = el;
-  const c = JSON.parse(el.getAttribute('data-scene') || '{}');
+  // Cores escritas como var(--tema-…) acompanham o tema do site.
+  const own = el.ownerDocument.defaultView.getComputedStyle(el);
+  const c = JSON.parse(el.getAttribute('data-scene') || '{}', (k, v) => (typeof v === 'string' && v.startsWith('var(--') ? own.getPropertyValue(v.slice(4, -1).split(',')[0]).trim() || v.slice(4, -1).split(',')[1]?.trim() || '#888888' : v));
   if (c.type === 'estudio') return mountCena(el, c, opts);
   const s = c.scroll || {};
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches && !opts.editor;
@@ -107,7 +109,7 @@ export function mount(el, opts = {}) {
 }
 
 window.THREE = THREE;
-window.PastaViva3D = { mount, Cena, buildObject, sampleFrames, openModel, loadGltf, track, RoomEnvironment, RoundedBoxGeometry };
+window.PastaViva3D = { mount, Cena, buildObject, sampleFrames, openModel, loadGltf, track, tint, useTheme, RoomEnvironment, RoundedBoxGeometry };
 if (!window.__PASTAVIVA_EDITOR) {
   const boot = () => document.querySelectorAll('[data-scene]').forEach((el) => mount(el, { resolve: window.__pastavivaResolve }));
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

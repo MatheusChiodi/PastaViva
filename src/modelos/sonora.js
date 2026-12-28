@@ -1,0 +1,22 @@
+import { m, j, pagina, botao, abreCom, rola } from './base.js';
+const nome = (t, w, peso, cor = '$texto') => m`<span s="font-stretch:${w}%;fw:${peso};fg:${cor}">${t}</span>`;
+const linha = (tam, ...n) => m`<div s="dis:flex;jc:space-between;ai:baseline;gap:0.3em;fs:${tam};lh:0.98;white-space:nowrap" m="flex-wrap:wrap;white-space:normal;jc:flex-start">${n}</div>`;
+export default {
+  id: 'sonora', nome: 'Sonora', tema: 'Sonora', para: 'Festival, festa, evento',
+  capa: '[data-scene]{background:radial-gradient(circle at 50% 48%,#ff8a5c 0,#e02f00 24%,#9c1f3d 33%,transparent 34%)}',
+  html: () => pagina('Sonora, festival de som na rua', 'Três dias de música no Aterro. Programação e ingressos.', m`
+<main>
+<section s="pos:relative;min-height:100vh;ov:clip;dis:flex;flex-direction:column;jc:space-between;isolation:isolate">
+<div data-scene='${j({ type: 'liquido', material: 'metal', color: 'var(--tema-destaque)', spin: 0.25, size: 1.2, y: -7, mouse: true, scroll: { on: true, range: 'saida', zoom: 1.9, rot: 120 } })}' s="cheio:1;z-index:-1"></div>
+<header s="dis:flex;jc:space-between;ai:center;gap:20px;pad:22px $lado;fw:700;lh:1.3"><span>14, 15 e 16 de novembro</span><a href="#ingressos" s="${botao}" h="bg:$texto;fg:$fundo">Comprar ingresso</a></header>
+<div s="pad:0 $lado 26px"><h1 s="mar:0;fs:clamp(38px, 14.5vw, 290px);lh:0.76;ls:-0.075em;mix-blend-mode:multiply" ${abreCom([{ at: 0, y: '80%', o: 0 }, { at: 100, y: '0', o: 1 }], { split: 'letras', stagger: 60, dur: 700, ease: 'mola' })}>Sonora</h1><p s="mar:28px 0 0;fs:clamp(20px, 2vw, 30px);lh:1.3;fw:600;mw:34ch">O som que toca na sua rua, agora em três palcos no Aterro.</p></div>
+</section>
+<section s="bg:$texto;fg:$superficie;ov:clip;pad:18px 0"><div s="ff:$fonte-titulo;fs:clamp(26px, 4vw, 58px);fw:800;font-stretch:75%;white-space:nowrap;lh:1.1" ${rola([{ at: 0, x: '0%' }, { at: 100, x: '-40%' }])}>Brega, dub, baile, coco, jazz torto, guitarrada, samba de roda, eletrônica de garagem, brega, dub, baile, coco</div></section>
+<section id="atracoes" s="bg:$superficie;pad:$secao $lado;ov:clip"><div s="mw:1400px;mar:0 auto;ff:$fonte-titulo;text-transform:uppercase;ls:-0.03em">
+${linha('clamp(40px, 11.6vw, 176px)', nome('Dona Caetana', 60, 900))}${linha('clamp(34px, 7.4vw, 112px)', nome('Trovão Baixo', 150, 900, '$destaque'))}${linha('clamp(30px, 6.1vw, 92px)', nome('As Marés', 50, 300), nome('DJ Farofa', 130, 800))}${linha('clamp(28px, 5vw, 76px)', nome('Zé do Fole', 75, 900, '$segunda'), nome('Neon Sertão', 125, 500))}${linha('clamp(24px, 3.7vw, 56px)', nome('Clara e o Vento', 50, 700), nome('Batida 47', 150, 900), nome('Luz Fria', 80, 300))}${linha('clamp(22px, 2.9vw, 44px)', nome('Pífano Punk', 100, 800), nome('Orquestra de Lata', 60, 500), nome('Mutirão', 150, 700, '$destaque'), nome('Raiz', 90, 900))}
+</div></section>
+<section s="pad:$secao $lado;dis:grid;cols:repeat(3, 1fr);gap:$vao;mw:1400px;mar:0 auto" m="cols:1fr">${[['Sexta', 'Palco Asfalto abre às 18h', ['Pífano Punk', 'As Marés', 'Trovão Baixo'], '$texto', '$fundo'], ['Sábado', 'Portões às 15h, com oficina de lata', ['Orquestra de Lata', 'DJ Farofa', 'Dona Caetana'], '$destaque', '$sobre'], ['Domingo', 'Para a família, das 11h às 21h', ['Clara e o Vento', 'Zé do Fole', 'Neon Sertão'], '$segunda', '$sobre']].map(([d, h, l, b, c]) => m`<article s="bg:${b};fg:${c};br:$raio;pad:28px;min-height:420px;dis:flex;flex-direction:column;jc:space-between" m="min-height:320px"><h3 s="mar:0;fs:clamp(38px, 4.2vw, 64px);font-stretch:75%">${d}</h3><div><p s="mar:0 0 18px;fw:600">${h}</p>${l.map((x) => m`<div s="fs:24px;fw:700;pad:9px 0;border-top-width:2px;border-top-style:solid;border-top-color:currentColor">${x}</div>`)}</div></article>`)}</section>
+<section id="ingressos" s="bg:$destaque;fg:$sobre;pad:$secao $lado"><div s="mw:1400px;mar:0 auto;dis:grid;cols:1.3fr 1fr;gap:56px;ai:end" m="cols:1fr"><h2 s="mar:0;fs:clamp(46px, 8vw, 128px);font-stretch:75%">Um dia custa 90, os três custam 210</h2><div><p s="mar:0 0 24px;fs:21px">Meia-entrada para estudante, professor e quem doar um livro. Criança até 12 anos não paga.</p><a href="#" s="${botao};bg:$superficie;fg:$texto;fs:20px" h="bg:$texto;fg:$superficie">Comprar ingresso</a></div></div></section>
+</main>
+<footer s="bg:$texto;fg:$fundo;pad:28px $lado;dis:flex;jc:space-between;gap:16px;flex-wrap:wrap"><span>Aterro do Flamengo, entrada pela passarela</span><a href="mailto:voce@exemplo.com" s="fg:inherit">voce@exemplo.com</a></footer>`),
+};

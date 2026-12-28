@@ -48,3 +48,5 @@ img[data-thumb][src=""]{visibility:hidden}
   .ebar{gap:6px;padding:0 8px}.ebar strong,.eseg span:not(.i),.ebar .group button:not(.ib):not(.primary):not(.drop){display:none}.eseg button{padding:0 9px}
   .ebar .group .drop{display:inline-flex!important;font-size:0;gap:0;width:30px;padding:0}.trow{grid-template-columns:84px minmax(0,1fr)}.tline{left:calc(96px + (100% - 106px)*var(--p))}.tracks{max-height:84px}.enote{display:none}.kdot:before{inset:-10px}.tbar{gap:6px;overflow:hidden}.tbar label{display:none}
 }
+
+.eline .cores-tema{grid-column:2}

@@ -80,6 +80,19 @@ export default ({ F, V, read, block, openSite, ok, test, shots, browser, createS
     ok('clicar no objeto abre o link', w.url().endsWith('#fim')); ok('site sem erros', !errs.length, errs.join()); await w.screenshot({ path: `${shots}/estudio-publicado.png` }); await w.close(); s.close();
   }, { pesado: true });
 
+  test('estudio-tema', async (p) => {
+    await vazio(p); await p.setViewportSize({ width: 1200, height: 700 });
+    await p.click('#left >> role=tab[name="Tema"]'); await p.click('[title="Usar o tema Prancha"]'); await p.waitForTimeout(600); await p.click('#left >> role=tab[name="Adicionar"]');
+    await abre(p, 'Título em 3D'); await p.locator('#estudio .elist .name', { hasText: 'Olá' }).click();
+    await p.locator('#estudio [title="Destaque, do tema"]').first().click(); await p.waitForTimeout(300);
+    ok('cor do tema fica marcada', (await p.locator('#estudio [title="Destaque, do tema"]').first().getAttribute('aria-pressed')) === 'true');
+    const cor = () => p.evaluate(() => { let c; window.__estudio.cena.scene.traverse((o) => { if (!c && o.isMesh && o.geometry.type === 'TextGeometry') c = o.material.color.getHexString(); }); return c; });
+    ok('objeto pintado com a cor do tema', (await cor()) === 'ffe14d', await cor());
+    await p.screenshot({ path: `${shots}/estudio-tema.png` });
+    await p.click('text=Usar na página'); await p.waitForTimeout(400); await salva(p);
+    ok('página guarda a ligação com o tema', (await read(p, 'index.html')).includes('var(--tema-destaque, #ffe14d)'));
+  }, { pesado: true });
+
   test('estudio-celular', async (p) => {
     await vazio(p); await abre(p, 'Título em 3D'); await p.setViewportSize({ width: 390, height: 780 }); await p.waitForTimeout(400);
     ok('sem sobra lateral', await p.evaluate(() => document.querySelector('#estudio').scrollWidth <= innerWidth)); await p.locator('.enav button', { hasText: 'Editar' }).click(); ok('painel abre por cima', await p.locator('.eright').isVisible()); await p.screenshot({ path: `${shots}/estudio-celular.png` });

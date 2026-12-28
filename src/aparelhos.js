@@ -53,7 +53,7 @@ function create(ctx) {
     delete f.dataset.ready; m.scenes.clear();
     await new Promise((ok) => { f.addEventListener('load', ok, { once: true }); f.srcdoc = src; });
     if (M[d] !== m || src !== html) return;
-    f.dataset.ready = '1'; wire(d, f.contentDocument); copyBody(d); stills(d); placeAll(); later();
+    f.dataset.ready = '1'; if (cssNow) { setCss(d, cssNow); links(f.contentDocument, ctx.fdoc()); } wire(d, f.contentDocument); copyBody(d); stills(d); placeAll(); later();
   }
   function wire(d, doc) {
     const win = doc.defaultView, on = (k, f, o) => doc.addEventListener(k, f, o);
@@ -313,7 +313,7 @@ function create(ctx) {
     T, layout, tick, setOn, setReview, fixAll: async () => { await setReview(true); await fix(() => true); },
     /** Depois que a página inteira foi carregada no editor. */
     loaded(text) {
-      html = text; const win = frame.contentWindow; driver(win); win.addEventListener('scroll', () => scrolled(win), { passive: true });
+      html = text; cssNow = ''; const win = frame.contentWindow; driver(win); win.addEventListener('scroll', () => scrolled(win), { passive: true });
       ctx.fdoc().addEventListener('input', () => { const el = S.editing, id = el && S.page.ids.get(el), n = id && mainNode(id); if (n) for (const d of ORDEM) { const x = nodeIn(d, id); if (x) x.innerHTML = n.innerHTML; } });
       if (alive()) { build(); for (const d of ORDEM) fill(d); }
     },

@@ -8,6 +8,7 @@ import { IMAGE, MODEL, basename } from './fs.js';
 import { TYPES, SPECIAL, LAMPS, MATERIALS, SKIES, FONTS3D, LAYOUTS, CAMERA_MOVES, OBJECT_MOVES, SCENES3D, newId } from './estudio-dados.js';
 import { prepareModel } from './modelo3d.js';
 import { pickModel } from './estudio.js';
+import { PAPEIS } from './temas.js';
 
 const RAD = Math.PI / 180, MOVES = new Set(['pos', 'rot', 'scale', 'look', 'fov', 'opacity']);
 const V = (v) => [v.x, v.y, v.z].map((n) => +n.toFixed(3));
@@ -18,7 +19,8 @@ const thumbs = new Map();
 export const openScreen = (args) => new Promise((done) => new Screen(args, done));
 
 class Screen {
-  constructor({ config, aspects, background, pin }, done) {
+  constructor({ config, aspects, background, pin, theme }, done) {
+    this.theme = theme; window.PastaViva3D.useTheme(theme);
     this.c = config; this.done = done; this.aspects = aspects; this.pin = pin; this.first = JSON.stringify([config, pin]);
     if (!this.c.camera?.length) this.c.camera = [{ at: 0, pos: [0, 0.6, 7], look: [0, 0, 0], fov: 40 }];
     this.c.objects ||= []; this.c.lights ||= []; this.c.scroll ||= { on: true, range: 'passagem' };
@@ -173,7 +175,7 @@ class Screen {
     if (l.length > 1) for (const f of l) { const d = this.dot('#d99400', 0.07); d.raycast = () => {}; d.position.set(...f.pos); this.stops.add(d); }
     const ids = new Set(this.c.lights.map((x) => x.id));
     for (const [id, m] of this.lampMarks) if (!ids.has(id)) { this.aid.remove(m); m.geometry.dispose(); m.material.dispose(); this.lampMarks.delete(id); }
-    for (const x of this.c.lights) { let m = this.lampMarks.get(x.id); if (!m) { m = this.dot('#ffffff', 0.17, x.id); this.lampMarks.set(x.id, m); this.aid.add(m); } m.material.color.set(x.color || '#ffffff'); }
+    for (const x of this.c.lights) { let m = this.lampMarks.get(x.id); if (!m) { m = this.dot('#ffffff', 0.17, x.id); this.lampMarks.set(x.id, m); this.aid.add(m); } m.material.color.set(window.PastaViva3D.tint(x.color, '#ffffff')); }
   }
   frame(t) {
     if (!this.alive) return; this.raf = requestAnimationFrame((x) => this.frame(x));
@@ -287,7 +289,13 @@ class Screen {
     const n = this.num('', get, (v) => { set(v); r.value = String(v); }, { step, key, title: `${label}, valor` });
     return h('div.eslide', h('span', label), r, n);
   }
-  color(label, o, k, d) { return h('div.eline', h('span', label), colorIn(o[k] || d, (v) => this.edit((o.id || 'c') + k, () => { o[k] = v; }, false))); }
+  color(label, o, k, d) {
+    const put = (v) => { this.edit((o.id || 'c') + k, () => { o[k] = v; }, false); mark(v); }, ctl = colorIn(window.PastaViva3D.tint(o[k], d), put);
+    const own = (v) => /^var\(--tema-([\w-]+)/.exec(v || '')?.[1];
+    const dots = this.theme && h('span.cores-tema', { role: 'group', 'aria-label': 'Cores do tema' }, PAPEIS.map(([id, n]) => h('button', { type: 'button', value: id, title: `${n}, do tema`, 'aria-label': `${n}, do tema`, style: `background:${this.theme[id]}`, onclick: () => { ctl.children[0].value = this.theme[id]; ctl.children[1].value = this.theme[id]; put(`var(--tema-${id}, ${this.theme[id]})`); } })));
+    const mark = (v) => { if (dots) for (const b of dots.children) b.setAttribute('aria-pressed', String(b.value === own(v))); };
+    mark(o[k]); return h('div.eline', h('span', label), ctl, dots);
+  }
   pick(label, value, list, go) { return h('label.eline', h('span', label), h('select', { onchange: (e) => go(e.target.value) }, list.map(([v, n]) => h('option', { value: v, selected: v === value }, n)))); }
   sec(name, ...kids) { this.shut ||= new Set(['Ao tocar no objeto', 'Repetir']); const d = h('details', { open: !this.shut.has(name), ontoggle: () => (d.open ? this.shut.delete(name) : this.shut.add(name)) }, h('summary', name), kids); return d; }
 

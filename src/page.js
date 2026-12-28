@@ -1,5 +1,6 @@
 // Página aberta: guarda o HTML original como fonte e produz as versões de edição e de visualização.
 import { resolve, relative, dirname } from './fs.js';
+import { separarFontes } from './temas.js';
 
 export const CSS_PATH = 'pastaviva/estilos.css', MOTOR_PATH = 'pastaviva/motor.js', MOTOR3D_PATH = 'pastaviva/motor-3d.js', LETRAS_PATH = 'pastaviva/letras-3d.js';
 /** Fontes do texto 3D, só as que os textos (HTML das páginas) usam. */
@@ -37,7 +38,7 @@ export class Page {
       if (on && !found.length) head.append(make(relative(path, file)), '\n'); else if (!on) found.forEach((n) => n.remove());
     };
     const script = (src) => { const s = doc.createElement('script'); s.setAttribute('defer', ''); s.setAttribute('src', src); return s; };
-    want(CSS_PATH, doc.querySelector('[data-e]'), (h) => { const l = doc.createElement('link'); l.rel = 'stylesheet'; l.setAttribute('href', h); return l; });
+    want(CSS_PATH, doc.querySelector('[data-e],html[data-tema]'), (h) => { const l = doc.createElement('link'); l.rel = 'stylesheet'; l.setAttribute('href', h); return l; });
     want(MOTOR_PATH, motion, script);
     const words = doc.querySelector(HAS_TEXT);
     want(LETRAS_PATH, words, script);
@@ -129,14 +130,15 @@ export async function editHtml(page, folder, styles) {
   dropOwn(root, page);
   await rewrite(root, page, folder, 'b');
   const doc = root.ownerDocument, s = doc.createElement('style');
-  s.id = '__pastaviva_css'; s.textContent = await css(folder, styles.text(), CSS_PATH, 'b');
+  const f = separarFontes(styles.text()); s.id = '__pastaviva_css'; s.textContent = await css(folder, f.css, CSS_PATH, 'b');
+  const l = doc.createElement('link'); l.id = '__pastaviva_fontes'; l.rel = 'stylesheet'; if (f.href) l.setAttribute('href', f.href);
   const ui = doc.createElement('style');
   ui.textContent = `[data-eid]{cursor:default}[contenteditable]{cursor:text;outline:none}
     :is(div,section,header,footer,main,nav,article,aside,ul,ol,form,figure):not([data-scene]):empty{min-height:56px;background-image:repeating-linear-gradient(135deg,rgba(23,89,74,.16) 0 6px,transparent 6px 12px)}
     img:not([src]),img[src=""]{min-width:80px;min-height:60px;background:rgba(23,89,74,.16)}`;
   // Nada da página pode executar durante a edição. O sandbox precisa permitir scripts porque, sem isso, o navegador não mostra <canvas>.
   const guard = doc.createElement('meta'); guard.setAttribute('http-equiv', 'Content-Security-Policy'); guard.setAttribute('content', "script-src 'none'; object-src 'none'; base-uri 'none'");
-  root.querySelector('head').append(s, ui); root.querySelector('head').prepend(guard);
+  root.querySelector('head').append(l, s, ui); root.querySelector('head').prepend(guard);
   return '<!DOCTYPE html>' + root.outerHTML;
 }
 

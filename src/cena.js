@@ -6,7 +6,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js';
 import { Font } from 'three/examples/jsm/loaders/FontLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { lerp, num, material, GEOMETRY, COPY, planetTexture, liquid, points, glow } from './formas3d.js';
+import { lerp, num, material, GEOMETRY, COPY, planetTexture, liquid, points, glow, tint } from './formas3d.js';
 
 const RAD = Math.PI / 180;
 export const CAMERA = { pos: [0, 0, 7], look: [0, 0, 0], fov: 40 };
@@ -88,7 +88,7 @@ export function buildObject(o, opts = {}) {
       const [p, r] = (COPY[o.layout] || COPY.anel)(i, n, num(o.spread, 2.5)), h = new THREE.Group(); h.position.set(...p); h.rotation.set(...r); h.add(c); inner.add(h);
     }
   };
-  const solid = (g) => { const m = material(o, map); if (o.type === 'plano') m.side = THREE.DoubleSide; spread(() => { const x = new THREE.Mesh(g, m); if (o.material === 'luz') x.add(glow(o.color || '#ffffff', 5)); return x; }); };
+  const solid = (g) => { const m = material(o, map); if (o.type === 'plano') m.side = THREE.DoubleSide; spread(() => { const x = new THREE.Mesh(g, m); if (o.material === 'luz') x.add(glow(tint(o.color, '#ffffff'), 5)); return x; }); };
   if (o.type === 'texto') {
     const font = fontOf(o.font), depth = num(o.depth, 0.25), bevel = num(o.bevel, 0.02);
     if (font) {
@@ -184,16 +184,16 @@ export class Cena {
         if (l.type === 'foco') { light.castShadow = true; light.shadow.mapSize.set(1024, 1024); light.shadow.bias = -0.0005; light.shadow.normalBias = 0.03; scene.add(light.target); }
         n = { kind: l.type, group, light }; lamps.set(l.id, n); scene.add(group);
       }
-      n.o = l; n.group.visible = !l.hide; n.light.color.set(l.color || '#ffffff'); n.light.intensity = num(l.power, 1) * (l.type === 'foco' ? 40 : 14);
+      n.o = l; n.group.visible = !l.hide; n.light.color.set(tint(l.color, '#ffffff')); n.light.intensity = num(l.power, 1) * (l.type === 'foco' ? 40 : 14);
       if (l.type === 'foco') { n.light.angle = num(l.angle, 28) * RAD; n.light.target.position.set(...(l.look || [0, 0, 0])); }
     }
     for (const id of [...lamps.keys()]) if (!lit.has(id)) this.drop(lamps, id);
     const a = num(c.lightAngle, 40) * RAD, up = num(c.lightHeight, 34) * RAD;
-    sun.color.set(c.lightColor || '#ffffff'); sun.intensity = num(c.light, 2.5); sun.position.set(Math.sin(a) * Math.cos(up), Math.sin(up), Math.cos(a) * Math.cos(up)).multiplyScalar(14);
+    sun.color.set(tint(c.lightColor, '#ffffff')); sun.intensity = num(c.light, 2.5); sun.position.set(Math.sin(a) * Math.cos(up), Math.sin(up), Math.cos(a) * Math.cos(up)).multiplyScalar(14);
     this.ambient.intensity = num(c.ambient, 0.2);
     scene.environment = this.env(c.sky || 'estudio'); scene.environmentIntensity = num(c.env, 0.8); scene.environmentRotation.y = scene.backgroundRotation.y = num(c.skyTurn, 0) * RAD;
     scene.background = c.skyShow ? scene.environment : null; scene.backgroundBlurriness = 0.35;
-    const fog = num(c.fog, 0); scene.fog = fog ? (scene.fog || new THREE.Fog('#fff', 4, 20)) : null; if (fog) { scene.fog.color.set(c.fogColor || '#ffffff'); scene.fog.far = fog; }
+    const fog = num(c.fog, 0); scene.fog = fog ? (scene.fog || new THREE.Fog('#fff', 4, 20)) : null; if (fog) { scene.fog.color.set(tint(c.fogColor, '#ffffff')); scene.fog.far = fog; }
     const dark = num(c.shadow, 0); this.floor.visible = dark > 0; this.floor.material.opacity = dark; this.floor.position.y = num(c.floor, -1.5); sun.castShadow = dark > 0;
   }
   drop(map, id) { const n = map.get(id); n.dead = true; map.delete(id); this.scene.remove(n.group); if (n.light) { if (n.light.target) this.scene.remove(n.light.target); n.light.dispose(); } else { n.mixers?.forEach((m) => m.stopAllAction()); release(n.group); } }

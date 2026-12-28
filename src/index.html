@@ -4,15 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PastaViva, editor de sites</title>
+<link rel="icon" href="data:image/svg+xml,{{icone}}">
 <style>{{css}}</style>
 </head>
 <body data-device="pc">
-<div id="welcome"><div>
-<h1>Abra a pasta do seu site</h1>
-<p>Edite a página clicando nela, ajuste para PC, tablet e celular, anime com a rolagem e coloque cenas 3D. O que você salvar vai direto para a pasta.</p>
+<div id="welcome">
+<div id="folhas" role="group" aria-label="Modelos de site"></div>
+<div class="pasta"><span class="aba">{{marca}}PastaViva</span>
+<h1>Abra a pasta. Seu site está dentro.</h1>
+<div><p>Mude textos, cores e fotos clicando na página, em PC, tablet e celular. O que você salva vai direto para a pasta.</p>
 <div class="go"><button type="button" id="open">Abrir pasta</button><button type="button" id="last" hidden>Reabrir</button><button type="button" id="example">Testar com um exemplo</button></div>
-<p id="support">Uma pasta vazia também serve: a primeira página é criada para você.</p>
-</div></div>
+<p id="support">Uma pasta vazia também serve. Se preferir, puxe um dos modelos acima.</p></div></div>
+</div>
 <div id="app">
 <header id="bar"></header>
 <aside id="left" class="panel" aria-label="Adicionar, camadas e arquivos"></aside>

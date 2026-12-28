@@ -4,6 +4,7 @@ import { S, h, button, field, selectIn, guard, change, select, source, shown, re
 import { MODEL, basename } from './fs.js';
 import { SCENES3D, TYPES, SPECIAL, toStudio, packed } from './estudio-dados.js';
 import { prepareModel } from './modelo3d.js';
+import { lerTema } from './temas.js';
 import { openScreen } from './estudio-tela.js';
 
 const isScene = (el) => !!el?.hasAttribute?.('data-scene');
@@ -29,7 +30,7 @@ export const openStudio = (el) => guard(open)(el);
 async function open(el) {
   if (!editable(el)) return;
   const pin = pinOf(el), old = el.getAttribute('data-scene');
-  const out = await openScreen({ config: toStudio(config(el)), aspects: aspects(el), background: backdrop(el), pin: +(pin?.getAttribute('data-pin') || 0) });
+  const out = await openScreen({ config: toStudio(config(el)), aspects: aspects(el), background: backdrop(el), theme: lerTema(S.styles)?.cores, pin: +(pin?.getAttribute('data-pin') || 0) });
   if (!out) return;
   const code = packed(out.config), before = +(pin?.getAttribute('data-pin') || 0);
   if (code === old && out.pin === before) return;

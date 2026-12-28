@@ -5,6 +5,11 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const num = (v, d) => (v === '' || v == null || isNaN(+v) ? d : +v);
 
+let theme = {};
+/** Cores do tema do site, para o estúdio mostrar o que está escrito como var(--tema-…). No site publicado o motor já troca antes. */
+export const useTheme = (colors) => { theme = colors || {}; };
+export const tint = (v, d) => { const m = /^var\(--tema-([\w-]+)\s*(?:,\s*([^)]+))?\)$/.exec(v || ''); return m ? theme[m[1]] || m[2] || d : v || d; };
+
 /** Ajustes de cada material. Os campos rough, metal, opacity e shine da cena mudam estes valores. */
 const MATERIAL = {
   metal: { metalness: 0.95, roughness: 0.2 },
@@ -19,7 +24,7 @@ const MATERIAL = {
   arame: { B: 1, wireframe: true },
 };
 export function material(c, map) {
-  const { P, B, ...set } = MATERIAL[c.material] || MATERIAL.metal, color = new THREE.Color(c.color || '#8fb8ff');
+  const { P, B, ...set } = MATERIAL[c.material] || MATERIAL.metal, color = new THREE.Color(tint(c.color, '#8fb8ff'));
   const m = new THREE[B ? 'MeshBasicMaterial' : P ? 'MeshPhysicalMaterial' : 'MeshStandardMaterial']({ color, ...set });
   if (set.sheen) m.sheenColor = color.clone().lerp(new THREE.Color('#ffffff'), 0.5);
   if (!B) {
@@ -66,7 +71,7 @@ export function planetTexture(c) {
     const p = (i, j) => lerp(hash(X + i, Y + j, Z), hash(X + i, Y + j, Z + 1), w);
     return lerp(lerp(p(0, 0), p(1, 0), u), lerp(p(0, 1), p(1, 1), u), v);
   };
-  const a = new THREE.Color(c.color || '#d9d4c7'), b = new THREE.Color(c.color2 || '#77718a'), mix = new THREE.Color();
+  const a = new THREE.Color(tint(c.color, '#d9d4c7')), b = new THREE.Color(tint(c.color2, '#77718a')), mix = new THREE.Color();
   const make = () => Object.assign(document.createElement('canvas'), { width: W, height: H });
   const map = make(), bump = make();
   const mc = map.getContext('2d'), bc = bump.getContext('2d');
@@ -118,7 +123,7 @@ export function points(c, wave) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const dot = Object.assign(document.createElement('canvas'), { width: 32, height: 32 });
   const x = dot.getContext('2d'); x.fillStyle = '#fff'; x.beginPath(); x.arc(16, 16, 14, 0, 7); x.fill();
-  const m = new THREE.PointsMaterial({ color: c.color || '#ffffff', size: wave ? 0.045 : 0.05, map: new THREE.CanvasTexture(dot), alphaTest: 0.3, transparent: true });
+  const m = new THREE.PointsMaterial({ color: tint(c.color, '#ffffff'), size: wave ? 0.045 : 0.05, map: new THREE.CanvasTexture(dot), alphaTest: 0.3, transparent: true });
   const mesh = new THREE.Points(g, m);
   const tick = wave ? (t) => {
     for (let i = 0; i < side * side; i++) { const a = pos[i * 3], b = pos[i * 3 + 2]; pos[i * 3 + 1] = -1.1 + Math.sin(a * 0.9 + t) * 0.25 + Math.cos(b * 1.1 + t * 0.8) * 0.25; }
