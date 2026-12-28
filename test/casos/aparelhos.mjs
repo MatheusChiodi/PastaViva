@@ -79,6 +79,14 @@ export default ({ F, V, css, setRow, read, block, openSite, ok, test, shots }) =
     await p.click('[title="Fechar revisão"]'); await p.click('[title^="Desfazer"]'); await p.waitForTimeout(600); await p.click('.devices .celular'); await p.waitForTimeout(150); ok('um Ctrl+Z desfaz o lote', await F(p).locator('html').evaluate((e) => e.scrollWidth > innerWidth));
   });
 
+  test('barra', async (p) => {
+    await openSite(p, longo);
+    for (const w of [1920, 1500, 1200, 1000]) {
+      await p.setViewportSize({ width: w, height: 800 }); await p.waitForTimeout(120);
+      ok(`botões da barra não se sobrepõem em ${w} px`, await p.evaluate(() => { const r = [...document.querySelectorAll('#bar button, #bar select')].map((b) => b.getBoundingClientRect()); return r.every((a, i) => a.bottom <= 49 && a.right <= innerWidth && r.every((b, j) => i >= j || a.right <= b.left + 1 || b.right <= a.left + 1)); }));
+    }
+  });
+
   test('juntos-exemplo', async (p) => {
     await p.click('#example'); await p.waitForSelector('.ready #bar select'); await p.waitForTimeout(800); await p.click('.juntar'); await p.waitForTimeout(6000);
     ok('3D aparece nos outros aparelhos', (await T(p, 'celular').locator('canvas').count()) > 0 && (await T(p, 'tablet').locator('canvas').count()) > 0);

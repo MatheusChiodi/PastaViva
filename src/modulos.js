@@ -1,5 +1,5 @@
 // Um import por funcionalidade.
+import './barra.js';
 import './aparelhos.js';
-export {};
 import './linha.js';
 import './efeitos.js';

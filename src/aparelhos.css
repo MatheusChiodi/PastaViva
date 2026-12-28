@@ -1,4 +1,5 @@
 #stage{grid-column:2}#right{grid-column:3}#left,#review{grid-column:1;grid-row:2}.viewing #stage{grid-column:1/-1}
+.com-linha #review{grid-row:2/4}
 #telas{position:absolute;inset:0;display:none}.juntos #telas{display:block}
 .tela{position:absolute;top:0;--cor:var(--pc)}.tela[data-d=tablet]{--cor:var(--tablet)}.tela[data-d=celular]{--cor:var(--celular)}
 .tela-topo{height:34px;display:flex;align-items:center;gap:4px;color:#fff;box-shadow:inset 0 -4px var(--cor);padding-bottom:4px;opacity:.82}.tela[data-on=true] .tela-topo{opacity:1}
@@ -31,7 +32,6 @@
 .rev-tipo .hint{margin:0 0 6px}
 .rev-item{display:flex;align-items:center;border-radius:5px;margin:0 -8px}.rev-item:hover{background:#e4ebe8}.rev-item[aria-selected=true]{background:#cfe0da}
 .rev-item .name{flex-direction:column;align-items:flex-start;gap:0;padding:4px 8px}.rev-item .name span{max-width:100%;overflow:hidden;text-overflow:ellipsis}.rev-item .ib{border:0;background:none}
-@media (max-width:1380px){.juntar span:not(.i),.revisar>span:not(.i){display:none}}
 @media (min-width:861px){.juntos:not(.com-blocos):not(.revisando) #left{display:none}.juntos:not(.com-blocos):not(.revisando) #app{grid-template-columns:0 minmax(0,1fr) 300px}}
 @media (max-width:860px){.juntar{display:none}#stage,#right,#left,#review{grid-column:1}#stage{grid-row:2}
 #review{position:fixed;left:0;right:0;bottom:52px;height:58vh;z-index:21;transform:none;visibility:visible;box-shadow:0 -10px 30px rgba(0,0,0,.25)}}
