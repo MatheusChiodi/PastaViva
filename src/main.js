@@ -194,7 +194,7 @@ async function renderFrame() {
   const html = await editHtml(S.page, S.folder, S.styles);
   if (mine !== token) return;
   await new Promise((ok) => { frame.addEventListener('load', ok, { once: true }); frame.srcdoc = html; });
-  wire(fdoc()); frame.contentWindow.scrollTo(0, y); mountScenes(); poses();
+  wire(fdoc()); frame.contentWindow.scrollTo(0, y); mountScenes(); poses(); ext.frame.forEach((f) => f.loaded?.(html));
 }
 async function refresh() {
   const mine = ++token, root = S.page.annotated();
@@ -207,9 +207,9 @@ async function refresh() {
   }
   d.body.replaceChildren(...d.importNode(next, true).childNodes);
   frame.contentWindow.scrollTo(0, y);
-  await refreshCss(); mountScenes(); poses();
+  await refreshCss(); mountScenes(); poses(); ext.frame.forEach((f) => f.refreshed?.());
 }
-async function refreshCss() { const t = await rewriteCss(S.folder, S.styles.text(), CSS_PATH, 'b'); const s = fdoc()?.getElementById('__pastaviva_css'); if (s) s.textContent = t; }
+async function refreshCss() { const t = await rewriteCss(S.folder, S.styles.text(), CSS_PATH, 'b'); const s = fdoc()?.getElementById('__pastaviva_css'); if (s) s.textContent = t; ext.frame.forEach((f) => f.css?.(t)); }
 
 const scenes = new Map();
 function mountScenes() {
@@ -233,20 +233,24 @@ const pinOf = (el) => el?.closest?.('[data-pin]') || null;
 const ask = (list, ...a) => { for (const f of list) { const v = f(...a); if (v != null) return v; } return null; };
 function pinAt(node) { const el = source(node), p = pinOf(el); return ask(ext.progress, el) ?? (p ? S.pins.get(p) ?? 0 : null); }
 let unpose = [];
-function poses() {
-  unpose.forEach((f) => f()); unpose = [];
-  for (const el of fdoc().querySelectorAll('[data-motion]')) {
+function poses() { unpose.forEach((f) => f()); unpose = poseDoc(fdoc()); ext.frame.forEach((f) => f.posed?.()); }
+/** Põe as animações de um documento no ponto mostrado na edição. Devolve as funções que desfazem. */
+function poseDoc(d) {
+  const unpose = [];
+  for (const el of d.querySelectorAll('[data-motion]')) {
     const src = source(el), pin = pinOf(src); let posed = false;
     for (const m of window.PastaViva.read(el)) {
       if (!m?.frames) continue;
       const at = ask(ext.pose, src, m) ?? (pin && m.on === 'scroll' ? S.pins.get(pin) ?? 0 : null);
       if (at != null) try { unpose.push(window.PastaViva.pose(el, m, at)); posed = true; } catch { /* quadro inválido */ }
     }
-    el.style.pointerEvents = posed && pin && +frame.contentWindow.getComputedStyle(el).opacity < 0.05 ? 'none' : '';
+    el.style.pointerEvents = posed && pin && +d.defaultView.getComputedStyle(el).opacity < 0.05 ? 'none' : '';
   }
+  return unpose;
 }
 
 function layout() {
+  if (ext.layout.some((f) => f())) return;
   const box = stage.getBoundingClientRect(), pad = S.view ? 0 : 24, top = 34;
   const availW = Math.max(120, box.width - pad * 2), availH = Math.max(120, box.height - top - (S.view ? 0 : 16));
   S.scale = Math.min(1, availW / S.width);
@@ -267,8 +271,8 @@ function drawRuler(left) {
 const deviceFor = (w) => (w <= CELULAR ? 'celular' : w <= TABLET ? 'tablet' : 'pc');
 function setWidth(w) {
   S.width = Math.round(Math.min(2560, Math.max(280, w))); const d = deviceFor(S.width);
-  if (d !== S.device) { S.device = d; renderRight(); }
-  document.body.dataset.device = d; layout(); syncBar();
+  const other = d !== S.device; S.device = d;
+  document.body.dataset.device = d; layout(); if (other) renderRight(); syncBar();
 }
 function dragWidth(e) {
   e.preventDefault(); const x0 = e.clientX, w0 = S.width, k = S.scale; document.body.classList.add('dragging');
@@ -311,6 +315,7 @@ const setBox = (el, b) => { el.style.transform = `translate(${b.x}px,${b.y}px)`;
   tools.hidden = !on || S.dragging;
   const hn = hoverEl && hoverEl !== S.sel && !S.dragging && !S.editing ? shown(hoverEl) : null;
   hoverBox.hidden = !hn; if (hn) setBox(hoverBox, boxOf(hn));
+  ext.frame.forEach((f) => f.tick?.());
 })();
 function renderTools() {
   const el = S.sel; if (!el) return;
@@ -748,4 +753,4 @@ if (embedded) {
 else recall().then((handle) => { if (handle) { const b = $('#last'); b.hidden = false; b.append(` ${handle.name}`); b.addEventListener('click', () => openLast(handle)); } });
 window.__pastaviva = S;
 
-export { S, $, h, icon, button, iconBtn, toast, dialog, confirmBox, prompt, codeBox, guard, field, textIn, selectIn, check, colorIn, devicesRow, change, remind, refresh, refreshCss, renderAll, renderFrame, renderPanels, renderLeft, renderRight, renderTools, syncBar, syncRows, select, setStyle, found, bucket, setWidth, layout, shown, source, fdoc, frame, viewFrame, stage, over, boxOf, setBox, poses, pinOf, nameOf, canType, isBox, insertHtml, autoSpot, addBlock, expand, freshIds, newId, importPage, openPage, commitPage, pagesList, rel, chooseFile, upload, addUpload, start, openPicker, save, download, undo, redo, duplicate, removeSel, shift, copySel, paste, toggleView, openView, closeView, startText, finishText, findDrop, showDrop, dropAt, beginDrag, endDrag, newPage, editFile, slug, hex, DEVICES, RANGES, TRIGGERS, FONTS, GOOGLE, MOTOR, MOTOR3D };
+export { keys, pinAt, poseDoc, hoverEl, S, $, h, icon, button, iconBtn, toast, dialog, confirmBox, prompt, codeBox, guard, field, textIn, selectIn, check, colorIn, devicesRow, change, remind, refresh, refreshCss, renderAll, renderFrame, renderPanels, renderLeft, renderRight, renderTools, syncBar, syncRows, select, setStyle, found, bucket, setWidth, layout, shown, source, fdoc, frame, viewFrame, stage, over, boxOf, setBox, poses, pinOf, nameOf, canType, isBox, insertHtml, autoSpot, addBlock, expand, freshIds, newId, importPage, openPage, commitPage, pagesList, rel, chooseFile, upload, addUpload, start, openPicker, save, download, undo, redo, duplicate, removeSel, shift, copySel, paste, toggleView, openView, closeView, startText, finishText, findDrop, showDrop, dropAt, beginDrag, endDrag, newPage, editFile, slug, hex, DEVICES, RANGES, TRIGGERS, FONTS, GOOGLE, MOTOR, MOTOR3D };

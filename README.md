@@ -12,6 +12,9 @@ Na pasta do site, o editor cria `pastaviva/`: `estilos.css` (estilos por aparelh
 | --- | --- |
 | `src/registro.js`, `src/modulos.js` | Encaixe de funcionalidades novas, uma por arquivo |
 | `src/main.js` | Tela, seleção, painéis, salvar |
+| `src/barra.js` | Recolhe os botões da barra quando falta espaço |
+| `src/aparelhos.js` | PC, tablet e celular juntos na tela e painel de revisão |
+| `src/revisao.js` | Encontra problemas em cada aparelho e testa a correção |
 | `src/page.js` | HTML de edição e de visualização |
 | `src/fs.js` | Leitura e gravação da pasta, ZIP |
 | `src/styles.js` | Estilos por elemento e aparelho |
