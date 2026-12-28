@@ -4,6 +4,8 @@ export const IMAGE = /\.(png|jpe?g|gif|webp|avif|svg|ico)$/i;
 export const VIDEO = /\.(mp4|webm|mov|ogv)$/i;
 export const MODEL = /\.(glb|gltf)$/i;
 export const FONT = /\.(woff2?|ttf|otf)$/i;
+/** Versões antigas e lixeira: ficam na pasta, mas fora do site. */
+export const VERSIONS = 'pastaviva/versoes/';
 const SKIP = new Set(['node_modules', '.git', '.next', '.vercel', '.cache', '.svn', '.idea', '.vscode']);
 const MIME = {
   html: 'text/html', htm: 'text/html', css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', json: 'application/json', svg: 'image/svg+xml',
@@ -34,7 +36,7 @@ export function relative(from, to) {
 }
 
 export class Folder {
-  constructor(name, handle = null) { this.name = name; this.handle = handle; this.files = new Map(); this.urls = new Map(); this.truncated = false; }
+  constructor(name, handle = null) { this.name = name; this.handle = handle; this.files = new Map(); this.urls = new Map(); this.gone = new Map(); this.truncated = false; }
 
   static async fromHandle(handle) {
     const f = new Folder(handle.name, handle);
@@ -47,7 +49,7 @@ export class Folder {
     const f = new Folder(items[0]?.webkitRelativePath.split('/')[0] || 'site');
     for (const file of items) {
       const path = file.webkitRelativePath.split('/').slice(1).join('/');
-      if (path.split('/').some((p) => SKIP.has(p))) continue;
+      if (path.split('/').some((p) => SKIP.has(p)) || path.startsWith(VERSIONS)) continue;
       f.files.set(path, { blob: file });
     }
     await f.loadTexts();
@@ -66,7 +68,8 @@ export class Folder {
         if (SKIP.has(name) || name === '.DS_Store') continue;
         if (count > 5000) { this.truncated = true; return; }
         const path = prefix + name;
-        if (h.kind === 'directory') await walk(h, path + '/');
+        if (h.kind === 'directory') { if (path + '/' !== VERSIONS) await walk(h, path + '/'); }
+        else if (this.gone.has(path)) seen.add(path);
         else { count++; seen.add(path); const e = this.files.get(path); if (e) e.handle ??= h; else { this.files.set(path, { handle: h }); fresh = true; } }
       }
     };
@@ -99,11 +102,14 @@ export class Folder {
   }
   textNow(p) { return this.files.get(p)?.text ?? null; }
   setText(p, text) {
-    const e = this.files.get(p) || {};
+    const e = this.files.get(p) || this.back(p);
     if (e.text === text) return false;
     this.files.set(p, Object.assign(e, { text, dirty: true })); this.forget(p); return true;
   }
-  setBlob(p, blob) { const e = this.files.get(p) || {}; delete e.text; this.files.set(p, Object.assign(e, { blob, dirty: true })); this.forget(p); }
+  /** Tira o arquivo do site. Ele só sai do disco ao salvar, depois de copiado para a lixeira. */
+  setAside(p) { const e = this.files.get(p); if (!e) return; if (e.handle) this.gone.set(p, e); this.files.delete(p); this.forget(p); }
+  back(p) { const e = this.gone.get(p); if (!e) return {}; this.gone.delete(p); return { handle: e.handle, mtime: e.mtime }; }
+  setBlob(p, blob) { const e = this.files.get(p) || this.back(p); delete e.text; this.files.set(p, Object.assign(e, { blob, dirty: true })); this.forget(p); }
   forget(p) { for (const k of ['b:' + p, 'd:' + p]) { const u = this.urls.get(k); if (u?.startsWith('blob:')) URL.revokeObjectURL(u); this.urls.delete(k); } }
   unused(p) { const m = p.match(/^(.*?)(\.[^./]*)?$/); let out = p, i = 2; while (this.has(out)) out = `${m[1]}-${i++}${m[2] || ''}`; return out; }
 
@@ -144,23 +150,23 @@ export class Folder {
     const e = this.files.get(p);
     if (this.handle) {
       // Guarda uma cópia do arquivo original na primeira gravação.
-      if (e.handle && e.text != null && !p.startsWith('pastaviva/') && !this.has('pastaviva/originais/' + p)) {
-        const old = await (await e.handle.getFile()).text();
+      if (e.handle && !p.startsWith('pastaviva/') && !this.has('pastaviva/originais/' + p)) {
+        let old = null; try { old = await e.handle.getFile(); } catch (x) { if (x.name !== 'NotFoundError') throw x; }
         const bp = 'pastaviva/originais/' + p;
-        this.files.set(bp, { text: old }); await this.write(bp);
+        if (old) { this.files.set(bp, TEXT.test(p) ? { text: await old.text() } : { blob: old.slice(0, old.size, mime(p)) }); await this.write(bp); }
       }
-      e.handle ??= await (await this.dirHandle(dirname(p), true)).getFileHandle(basename(p), { create: true });
-      const w = await e.handle.createWritable();
-      await w.write(e.text ?? e.blob); await w.close();
+      // Pega o arquivo de novo pelo nome: outro programa pode tê-lo apagado ou recriado.
+      e.handle = await (await this.dirHandle(dirname(p), true)).getFileHandle(basename(p), { create: true });
+      const data = e.text ?? e.blob, w = await e.handle.createWritable();
+      // O arquivo antigo só é trocado no close(). Se algo falhar antes, ele continua inteiro.
+      try { await w.write(data); await w.close(); } catch (x) { await w.abort?.().catch(() => {}); throw x; }
+      if ((await e.handle.getFile()).size !== (data instanceof Blob ? data.size : new Blob([data]).size)) throw new Error('o arquivo gravado ficou incompleto');
       e.mtime = (await e.handle.getFile()).lastModified;
     }
     e.dirty = false;
   }
-  async remove(p) {
-    const e = this.files.get(p);
-    if (e?.handle && this.handle) await (await this.dirHandle(dirname(p), false)).removeEntry(basename(p));
-    this.files.delete(p); this.forget(p);
-  }
+  /** Apaga do disco. Use só depois de copiar para a lixeira. */
+  async erase(p) { await (await this.dirHandle(dirname(p), false)).removeEntry(basename(p)); }
 
   async zip() {
     const enc = new TextEncoder(), parts = [], central = []; let offset = 0;
@@ -184,7 +190,9 @@ export class Folder {
 
 // Última pasta aberta, guardada no próprio navegador.
 const db = () => new Promise((ok, no) => { const r = indexedDB.open('pastaviva', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-export async function remember(handle) { try { (await db()).transaction('kv', 'readwrite').objectStore('kv').put(handle, 'last'); } catch { /* navegador sem suporte */ } }
-export async function recall() {
-  try { const d = await db(); return await new Promise((ok) => { const r = d.transaction('kv').objectStore('kv').get('last'); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); }); } catch { return null; }
-}
+const kv = async (mode, fn) => { const d = await db(); try { return await new Promise((ok, no) => { const t = d.transaction('kv', mode), r = fn(t.objectStore('kv')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error); }); } finally { d.close(); } };
+export const kvGet = (k) => kv('readonly', (s) => s.get(k));
+export const kvPut = (k, v) => kv('readwrite', (s) => s.put(v, k));
+export const kvDelete = (k) => kv('readwrite', (s) => s.delete(k));
+export async function remember(handle) { try { await kvPut('last', handle); } catch { /* navegador sem suporte */ } }
+export async function recall() { try { return (await kvGet('last')) || null; } catch { return null; } }

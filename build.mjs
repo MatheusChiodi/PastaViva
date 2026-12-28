@@ -1,7 +1,7 @@
 // Gera dist/pastaviva.html: o editor inteiro em um arquivo só.
 import { build } from 'esbuild';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
-const code = await readFile('src/main.js', 'utf8') + await readFile('src/blocks.js', 'utf8');
+import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
+const code = (await Promise.all((await readdir('src', { recursive: true })).filter((f) => f.endsWith('.js')).map((f) => readFile('src/' + f, 'utf8')))).join('\n');
 const names = new Set([...code.matchAll(/'([a-z][a-z0-9-]*)'/g)].map((m) => m[1]));
 const icons = {};
 for (const n of names) try { icons[n] = (await readFile(`node_modules/lucide-static/icons/${n}.svg`, 'utf8')).replace(/<!--[\s\S]*?-->/g, '').replace(/\s+/g, ' ').trim(); } catch { /* não é ícone */ }
