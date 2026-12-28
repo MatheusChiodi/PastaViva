@@ -112,7 +112,11 @@ export async function writeAll(folder, versions, ask) {
   }
   if (!targets.length && !folder.gone.size) return { done: 0, failed };
   let safe = true;
-  try { await versions.before(); } catch (e) {
+  try {
+    await versions.before();
+    // Imagem ou outro arquivo que será trocado: o antigo vai para a lixeira.
+    for (const p of targets) { const e = folder.files.get(p); if (e.handle && e.text == null) try { await versions.toTrash(p, await e.handle.getFile()); } catch (x) { if (x.name !== 'NotFoundError') throw x; } }
+  } catch (e) {
     console.warn(e); safe = false;
     if (!(await ask('Não consegui guardar a cópia de segurança', `${e.message}. Se gravar assim mesmo, não dará para voltar à versão anterior pelo Histórico.`, 'Gravar sem cópia'))) return { done: 0, failed, stopped: true };
   }

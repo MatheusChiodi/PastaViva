@@ -1,2 +1,2 @@
 // Um import por funcionalidade.
-export {};
+import './edicao/index.js';

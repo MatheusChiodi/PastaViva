@@ -5,12 +5,13 @@ import { Page, OLD_CSS, CSS_PATH, MOTOR_PATH, MOTOR3D_PATH, editHtml, viewHtml, 
 import { GROUPS, BLANK, EXAMPLE, PRESETS, SCROLL_PRESETS, SCENES } from './blocks.js';
 import { ext } from './registro.js';
 import './modulos.js';
+import { Versions, writeAll } from './edicao/versoes.js';
 import icons from 'virtual:icons';
 
 const MOTOR = document.getElementById('rt-motor').textContent, MOTOR3D = document.getElementById('rt-motor3d').textContent;
 const $ = (s, r = document) => r.querySelector(s);
 const DEVICES = { pc: ['PC', 'monitor', 1440], tablet: ['Tablet', 'tablet', 820], celular: ['Celular', 'smartphone', 390] };
-const S = { folder: null, page: null, styles: new Styles(), device: 'pc', width: 1440, hover: false, sel: null, view: false, undo: [], redo: [], left: 'add', right: 'style', dirtyPage: false, dirtyStyles: false, scale: 1, open: new Set(), pins: new WeakMap(), closed: new Set(['Posição', 'CSS livre', 'Efeitos', 'Borda']) };
+const S = { folder: null, page: null, styles: new Styles(), device: 'pc', width: 1440, hover: false, sel: null, multi: [], versions: null, view: false, undo: [], redo: [], left: 'add', right: 'style', dirtyPage: false, dirtyStyles: false, scale: 1, open: new Set(), pins: new WeakMap(), closed: new Set(['Posição', 'CSS livre', 'Efeitos', 'Borda']) };
 
 /* ---------- utilidades de interface ---------- */
 function h(spec, props, ...kids) {
@@ -70,19 +71,22 @@ const openLast = guard(async (handle) => {
   if ((await handle.requestPermission({ mode: 'readwrite' })) !== 'granted') return toast('Sem permissão para abrir essa pasta.', true);
   start(await Folder.fromHandle(handle));
 });
-const isDirty = () => S.dirtyPage || S.dirtyStyles || !!S.folder?.dirty().length;
+const isDirty = () => S.dirtyPage || S.dirtyStyles || !!S.folder?.dirty().length || !!S.folder?.gone.size;
 const leaveOk = async () => !isDirty() || confirmBox('Sair sem salvar?', 'As mudanças que você ainda não salvou serão perdidas.', 'Sair sem salvar');
 
 async function start(folder) {
+  let last = null; for (const f of ext.open) last = (await f(folder)) || last;
+  S.versions = new Versions(folder); try { await S.versions.load(); } catch (e) { console.warn(e); }
   S.folder = folder; S.sel = null; S.dirtyPage = S.dirtyStyles = false; S.page = null;
   const legacy = !folder.has(CSS_PATH) && folder.has(OLD_CSS);
   S.styles = Styles.parse((await folder.text(legacy ? OLD_CSS : CSS_PATH)) || '');
+  for (const f of ext.opened) f();
   if (legacy) for (const p of pagesList()) { const pg = new Page(p, await folder.text(p)); if (pg.doc.querySelector('[data-e],[data-motion],[data-scene]')) { pg.syncHead(); folder.setText(p, pg.html()); S.dirtyStyles = true; } }
   let pages = pagesList();
   if (!pages.length) { importPage('index.html', BLANK(folder.name)); pages = ['index.html']; toast('A pasta não tinha página. Criei um index.html para você começar.'); }
   if (folder.truncated) toast('A pasta tem mais de 5.000 arquivos. Abri só os primeiros.', true);
   document.body.classList.add('ready');
-  await openPage(pages.find((p) => p === 'index.html') || pages.find((p) => basename(p) === 'index.html') || pages[0]);
+  await openPage(pages.find((p) => p === last) || pages.find((p) => p === 'index.html') || pages.find((p) => basename(p) === 'index.html') || pages[0]);
 }
 const pagesList = () => S.folder.list(/\.html?$/i).filter((p) => !p.startsWith('pastaviva/'));
 /** Transforma os atalhos s, t, m, h dos modelos em estilos do editor. */
@@ -123,12 +127,9 @@ const save = guard(async () => {
     for (const [file, code] of [[MOTOR_PATH, MOTOR], [MOTOR3D_PATH, MOTOR3D]]) if (texts.some((t) => t.includes(file)) && (await f.text(file)) !== code) f.setText(file, code);
     S.dirtyStyles = false;
     if (!f.handle) { await download(); return; }
-    let n = 0;
-    for (const p of f.dirty()) {
-      if ((await f.changedOutside(p)) && !(await confirmBox('Este arquivo mudou fora do editor', `${p} foi alterado por outro programa depois que você o abriu. Gravar a sua versão por cima?`, 'Gravar a minha versão'))) continue;
-      await f.write(p); n++;
-    }
-    toast(n ? `Salvo na pasta ${f.name}` : 'Nada para salvar');
+    const { done, failed, stopped } = await writeAll(f, S.versions, confirmBox);
+    if (failed.length) toast(`Não consegui gravar ${failed.map(([p]) => basename(p)).join(', ')}. Continua aqui como não salvo: ${failed[0][1].message}`, true);
+    else if (!stopped) toast(done ? `Salvo na pasta ${f.name}` : 'Nada para salvar');
   } finally { S.saving = false; syncBar(); if (S.left === 'files') renderLeft(); }
 });
 const download = guard(async () => {
@@ -138,7 +139,7 @@ const download = guard(async () => {
   const url = URL.createObjectURL(await S.folder.zip());
   h('a', { href: url, download: `${S.folder.name}.zip` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
-  if (!S.folder.handle) { for (const p of S.folder.dirty()) S.folder.files.get(p).dirty = false; S.dirtyStyles = false; }
+  if (!S.folder.handle) { for (const p of S.folder.dirty()) S.folder.files.get(p).dirty = false; S.dirtyStyles = false; S.versions.after({ tipo: 'salvo' }).catch(console.warn); }
   toast('ZIP do site baixado'); syncBar();
 });
 
@@ -160,7 +161,7 @@ addEventListener('focus', guard(async () => { if (S.folder?.handle && !S.saving 
 addEventListener('beforeunload', (e) => { if (isDirty()) e.preventDefault(); });
 
 /* ---------- histórico e mudanças ---------- */
-const snap = () => ({ html: S.page.html(), css: S.styles.clone(), sel: S.sel && S.page.doc.contains(S.sel) ? S.page.pathTo(S.sel) : null });
+const snap = () => ({ t: Date.now(), html: S.page.html(), css: S.styles.clone(), sel: S.sel && S.page.doc.contains(S.sel) ? S.page.pathTo(S.sel) : null });
 let lastKey = '', lastTime = 0;
 function remind(key) {
   const now = Date.now();
@@ -175,9 +176,18 @@ async function change(fn, { key, full, panels = true } = {}) {
 }
 async function travel(from, to) {
   finishText(); if (!from.length) return;
-  to.push(snap()); const s = from.pop(); lastKey = '';
+  to.push(snap()); await applyState(from.pop());
+}
+async function applyState(s) {
+  lastKey = '';
   const p = S.page.path; S.page = new Page(p, s.html); S.styles.restore(s.css); S.dirtyPage = S.dirtyStyles = true;
   S.sel = s.sel && S.page.atPath(s.sel); await renderFrame(); renderPanels(); syncBar();
+}
+/** Volta direto a um ponto da lista de desfazer. */
+async function jumpTo(i) {
+  finishText(); if (!S.undo[i]) return; S.redo.push(snap());
+  while (S.undo.length > i + 1) S.redo.push(S.undo.pop());
+  await applyState(S.undo.pop());
 }
 const undo = () => travel(S.undo, S.redo), redo = () => travel(S.redo, S.undo);
 
@@ -279,8 +289,14 @@ function dragWidth(e) {
 new ResizeObserver(() => S.folder && layout()).observe(stage);
 
 /* ---------- seleção ---------- */
-function select(el, { reveal } = {}) {
-  if (S.editing) finishText();
+/** Elementos selecionados, na ordem da página. Vários só quando a seleção múltipla inclui o principal. */
+function selection() {
+  if (!S.sel) return [];
+  const m = S.multi.filter((x) => S.page.doc.contains(x));
+  return m.length > 1 && m.includes(S.sel) ? m.sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1)) : [S.sel];
+}
+function select(el, { reveal, multi } = {}) {
+  if (S.editing) finishText(); S.multi = multi || [];
   S.sel = el && el.localName !== 'html' ? el : null;
   const pin = pinOf(el);
   if (pin && pin !== el) {
@@ -291,7 +307,7 @@ function select(el, { reveal } = {}) {
   if (reveal) shown(el)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 const NAMES = { h1: 'Título 1', h2: 'Título 2', h3: 'Título 3', h4: 'Título 4', h5: 'Título 5', h6: 'Título 6', p: 'Texto', a: 'Link', img: 'Imagem', video: 'Vídeo', section: 'Seção', div: 'Caixa', header: 'Topo', footer: 'Rodapé', nav: 'Menu', main: 'Conteúdo', ul: 'Lista', ol: 'Lista numerada', li: 'Item', button: 'Botão', form: 'Formulário', input: 'Campo', textarea: 'Campo longo', label: 'Rótulo', article: 'Artigo', span: 'Trecho', hr: 'Divisor', body: 'Página', svg: 'Desenho', iframe: 'Incorporado', figure: 'Figura' };
-const nameOf = (el) => (el.hasAttribute('data-scene') ? 'Cena 3D' : el.hasAttribute('data-pin') ? 'Cena presa' : NAMES[el.localName] || el.localName);
+const nameOf = (el) => (el.getAttribute('data-nome') ? el.getAttribute('data-nome') : el.hasAttribute('data-scene') ? 'Cena 3D' : el.hasAttribute('data-pin') ? 'Cena presa' : NAMES[el.localName] || el.localName);
 
 const over = $('#over'), selBox = $('#sel'), hoverBox = $('#hov'), dropLine = $('#drop'), tools = $('#tools');
 let hoverEl = null;
@@ -337,8 +353,8 @@ function wire(d) {
   d.addEventListener('mousemove', (e) => { hoverEl = source(e.target); });
   d.addEventListener('mouseleave', () => { hoverEl = null; });
   d.addEventListener('mousedown', (e) => { if (S.editing && !shown(S.editing)?.contains(e.target)) finishText(); });
-  d.addEventListener('click', (e) => { if (S.editing) return; e.preventDefault(); document.querySelectorAll('.drawer').forEach((x) => x.classList.remove('drawer')); select(source(e.target)); }, true);
-  d.addEventListener('dblclick', (e) => { let el = source(e.target); while (el && !canType(el)) el = el.parentElement; if (el && !S.editing) { e.preventDefault(); select(el); startText(el); } });
+  d.addEventListener('click', (e) => { if (S.editing) return; e.preventDefault(); document.querySelectorAll('.drawer').forEach((x) => x.classList.remove('drawer')); const el = source(e.target); if (!ext.click.some((f) => f(el, e))) select(el); }, true);
+  d.addEventListener('dblclick', (e) => { let el = source(e.target); while (el && !canType(el)) el = el.parentElement; if (el && !S.editing && !el.closest('[data-trava]')) { e.preventDefault(); select(el); startText(el); } });
   d.addEventListener('submit', (e) => e.preventDefault());
   d.addEventListener('keydown', keys);
   ext.wire.forEach((f) => f(d));
@@ -391,12 +407,14 @@ function showDrop(d) {
   else setBox(dropLine, { x: b.x, y: b.y + (d.where === 'after' ? b.h : 0) - 2, w: b.w, h: 4 });
 }
 const place = (node, d) => { if (d.where === 'inside') { const last = d.el.localName === 'body' ? [...d.el.children].find((c, i, all) => all.slice(i).every((x) => x.localName === 'script')) : null; d.el.insertBefore(node, last || null); } else d.el[d.where](node); };
-function beginDrag(e, drag) { S.drag = drag; e.dataTransfer.setData('text/plain', 'pastaviva'); e.dataTransfer.effectAllowed = 'copyMove'; setTimeout(() => { S.dragging = true; }); }
+function beginDrag(e, drag) { S.drag = drag; e.dataTransfer.setData('text/plain', 'pastaviva'); e.dataTransfer.effectAllowed = 'copyMove'; setTimeout(() => { S.dragging = !!S.drag; }); }
 function endDrag() { S.drag = null; S.dragging = false; showDrop(null); }
 const dropAt = guard(async (d) => {
   const drag = S.drag; endDrag(); if (!d) return;
   if (drag.block) return addBlock(drag.block, d);
-  if (drag.move && !drag.move.contains(d.el)) await change(() => place(drag.move, d));
+  if (drag.html) return insertHtml(drag.html, d);
+  const all = drag.move && (selection().includes(drag.move) ? selection().filter((x, i, l) => !l.some((y) => y !== x && y.contains(x))) : [drag.move]);
+  if (all && !all.some((x) => x.contains(d.el))) await change(() => { let at = d; for (const x of all) { place(x, at); at = { el: x, where: 'after' }; } });
 });
 /** Onde um bloco novo entra quando a pessoa só clica nele. */
 function autoSpot(kind) {
@@ -452,8 +470,12 @@ document.addEventListener('keydown', keys);
 
 for (const g of selBox.querySelectorAll('i')) g.addEventListener('pointerdown', (e) => {
   e.preventDefault(); const el = S.sel, n = shown(el), r = n.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, dir = g.dataset.d; document.body.classList.add('dragging');
-  const move = (ev) => { if (dir !== 's') setStyle(el, 'width', Math.max(8, Math.round(r.width + (ev.clientX - x0) / S.scale)) + 'px', 'resize'); if (dir !== 'e') setStyle(el, 'height', Math.max(8, Math.round(r.height + (ev.clientY - y0) / S.scale)) + 'px', 'resize'); };
-  const up = () => { document.body.classList.remove('dragging'); removeEventListener('pointermove', move); removeEventListener('pointerup', up); syncRows(); };
+  const move = (ev) => {
+    let w = Math.max(8, Math.round(r.width + (ev.clientX - x0) / S.scale)), v = Math.max(8, Math.round(r.height + (ev.clientY - y0) / S.scale));
+    if (!ev.ctrlKey) for (const f of ext.resize) [w, v] = f(el, w, v, dir);
+    if (dir !== 's') setStyle(el, 'width', w + 'px', 'resize'); if (dir !== 'e') setStyle(el, 'height', v + 'px', 'resize');
+  };
+  const up = () => { document.body.classList.remove('dragging'); removeEventListener('pointermove', move); removeEventListener('pointerup', up); ext.resized.forEach((f) => f()); syncRows(); };
   addEventListener('pointermove', move); addEventListener('pointerup', up);
 });
 
@@ -490,10 +512,11 @@ const editFile = guard(async (p) => {
   await renderAll();
 });
 const deleteFile = guard(async (p) => {
-  if (!(await confirmBox(`Apagar ${basename(p)}?`, S.folder.handle ? 'O arquivo será apagado da pasta no seu computador. Não dá para desfazer.' : 'O arquivo sairá do site.', 'Apagar arquivo'))) return;
-  await S.folder.remove(p);
-  if (p === S.page.path) { S.dirtyPage = false; S.page = null; const l = pagesList(); if (!l.length) { importPage('index.html', BLANK(S.folder.name)); l.push('index.html'); } return openPage(l[0]); }
-  renderLeft();
+  if (!(await confirmBox(`Apagar ${basename(p)}?`, S.folder.handle ? 'Ele sai do site agora e da pasta quando você salvar. Uma cópia fica em Histórico, na lixeira.' : 'O arquivo sairá do site.', 'Apagar arquivo'))) return false;
+  if (!S.folder.handle) await S.versions.toTrash(p, await S.folder.blob(p));
+  S.folder.setAside(p);
+  if (p === S.page.path) { S.dirtyPage = false; S.page = null; const l = pagesList(); if (!l.length) { importPage('index.html', BLANK(S.folder.name)); l.push('index.html'); } await openPage(l.find((x) => x === 'index.html') || l[0]); }
+  syncBar(); renderLeft(); return true;
 });
 
 /* ---------- barra e painéis ---------- */
@@ -527,6 +550,7 @@ function syncBar() {
       ...ext.bar.map((f) => f()),
       button(S.view ? 'Voltar a editar' : 'Visualizar', S.view ? 'pencil' : 'play', toggleView),
       button(S.folder.handle ? 'Salvar' : 'Salvar ZIP', 'save', save, '.primary', { disabled: !dirty, title: 'Ctrl+S' })));
+  ext.touched.forEach((f) => f());
   document.title = `${dirty ? '● ' : ''}${S.folder.name} no PastaViva`;
 }
 function renderPanels() { renderLeft(); renderRight(); renderTools(); ext.rendered.forEach((f) => f()); }
@@ -536,48 +560,20 @@ function keepScroll(panel, ...kids) { const y = panel.lastElementChild?.scrollTo
 
 function renderLeft() {
   if (!S.page) return;
-  const list = [{ id: 'add', label: 'Adicionar', order: 1, render: addPanel }, { id: 'layers', label: 'Camadas', order: 2, render: layersPanel }, { id: 'files', label: 'Arquivos', order: 9, render: filesPanel }, ...ext.left].sort((a, b) => a.order - b.order);
+  const list = [{ id: 'add', label: 'Adicionar', order: 1, render: addPanel }, ...ext.left].sort((a, b) => a.order - b.order);
   const body = (list.find((t) => t.id === S.left) || list[0]).render();
   const p = $('#left'), same = p.dataset.tab === S.left; p.dataset.tab = S.left;
   if (!same) p.replaceChildren();
   keepScroll(p, tabs(S.left, list.map((t) => [t.id, t.label]), (k) => { S.left = k; renderLeft(); }), h('div.scroll', body));
 }
 const addPanel = () => GROUPS.map(([g, list]) => h('section.blocks', h('h3', g), h('div.grid', list.map((b) => h('button', { type: 'button', draggable: true, title: 'Clique ou arraste para a página', onclick: () => addBlock(b), ondragstart: (e) => beginDrag(e, { block: b }), ondragend: endDrag }, icon(b[1]), h('span', b[0]))))));
-function layersPanel() {
-  for (let p = S.sel?.parentElement; p; p = p.parentElement) S.open.add(p);
-  S.open.add(S.page.doc.body); const out = [];
-  const visit = (el, depth) => {
-    if (['script', 'style', 'link', 'br', 'noscript', 'template'].includes(el.localName) || (depth && el.parentElement.localName === 'svg')) return;
-    const kids = el.localName === 'svg' ? [] : [...el.children].filter((c) => !['script', 'style', 'br'].includes(c.localName)), open = S.open.has(el);
-    const text = el.id ? '#' + el.id : kids.length ? (el.classList[0] ? '.' + el.classList[0] : '') : (el.getAttribute('alt') || el.textContent).trim().slice(0, 28);
-    const row = h('div.layer', { style: `padding-left:${depth * 14 + 4}px`, 'aria-selected': String(el === S.sel), draggable: depth > 0,
-      ondragstart: (e) => beginDrag(e, { move: el }), ondragend: endDrag,
-      ondragover: (e) => { if (!S.drag) return; e.preventDefault(); const r = row.getBoundingClientRect(), t = (e.clientY - r.top) / r.height; row.dataset.drop = !depth || (isBox(el) && t > 0.3 && t < 0.7) ? 'inside' : t < 0.5 ? 'before' : 'after'; },
-      ondragleave: () => delete row.dataset.drop, ondrop: (e) => { e.preventDefault(); dropAt({ el, where: row.dataset.drop }); } },
-    kids.length ? iconBtn(open ? 'Recolher' : 'Expandir', open ? 'chevron-down' : 'chevron-right', () => { open ? S.open.delete(el) : S.open.add(el); renderLeft(); }) : h('span.gap'),
-    h('button.name', { type: 'button', onclick: () => select(el, { reveal: true }) }, nameOf(el), text && h('small', text)));
-    out.push(row); if (open) kids.forEach((k) => visit(k, depth + 1));
-  };
-  visit(S.page.doc.body, 0);
-  return h('div.layers', out);
-}
-function filesPanel() {
-  const own = (p) => p.startsWith('pastaviva/');
-  const row = (p) => h('div.file', { 'aria-selected': String(p === S.page.path) }, h('button.name', { type: 'button', title: p, onclick: guard(() => (/\.html?$/i.test(p) ? openPage(p) : TEXT.test(p) ? editFile(p) : IMAGE.test(p) ? insertHtml(imgTag(p), autoSpot()) : VIDEO.test(p) ? insertHtml(videoTag(p), autoSpot()) : null)) }, icon(IMAGE.test(p) ? 'image' : VIDEO.test(p) ? 'video' : MODEL.test(p) ? 'box' : TEXT.test(p) ? 'file-code' : 'file'), h('span', p), S.folder.files.get(p).dirty && h('b', { title: 'Ainda não salvo' }, '●')),
-    TEXT.test(p) && iconBtn('Editar código', 'code', () => editFile(p)), !own(p) && iconBtn('Apagar', 'trash-2', () => deleteFile(p)));
-  const pages = pagesList(), rest = S.folder.list().filter((p) => !pages.includes(p) && !own(p));
-  return [h('div.pair', button('Nova página', 'plus', newPage), button('Enviar arquivos', 'upload', guard(async () => { await upload('', true); renderLeft(); }))),
-    h('h3', 'Páginas'), pages.map(row), rest.length ? h('h3', 'Arquivos do site') : null, rest.slice(0, 400).map(row),
-    S.folder.list().some(own) && h('details', h('summary', 'Criados pelo PastaViva'), S.folder.list().filter(own).map(row))];
-}
-
 let rows = [];
 const syncRows = () => rows.forEach((f) => f());
 function renderRight() {
   if (!S.page) return; rows = [];
   const p = $('#right'), el = S.sel;
   if (!el) return keepScroll(p, h('div.head', h('strong', 'Página')), h('div.scroll', pagePanel()));
-  const body = [{ style: stylePanel, content: contentPanel, motion: motionPanel }[S.right](el), ext[S.right].map((f) => f(el))];
+  const body = [ext.right.map((f) => f(el)), { style: stylePanel, content: contentPanel, motion: motionPanel }[S.right](el), ext[S.right].map((f) => f(el))];
   if (p.dataset.tab !== S.right) p.replaceChildren(); p.dataset.tab = S.right;
   keepScroll(p, tabs(S.right, [['style', 'Estilo'], ['content', 'Conteúdo'], ['motion', 'Animação']], (k) => { S.right = k; renderRight(); }), h('div.scroll', body));
 }
@@ -602,11 +598,15 @@ function pagePanel() {
 const bucket = () => (S.hover ? 'hover' : S.device);
 function setStyle(el, prop, value, key) {
   if (key !== 'silent') remind(key || `${prop}`);
+  if (el === S.sel) for (const x of selection()) if (x !== el) putStyle(x, prop, value);
+  putStyle(el, prop, value); refreshCss(); syncBar();
+}
+function putStyle(el, prop, value) {
   const n = shown(el), b = bucket(); let id = el.getAttribute('data-e');
   if (!id) { id = newId(); el.setAttribute('data-e', id); n?.setAttribute('data-e', id); S.dirtyPage = true; }
   const inline = el.style?.getPropertyValue(prop);
   if (inline) { if (b !== 'pc' && S.styles.get(id, 'pc', prop) == null) S.styles.put(id, 'pc', prop, inline); el.style.removeProperty(prop); n?.style.removeProperty(prop); if (!el.getAttribute('style')) el.removeAttribute('style'); S.dirtyPage = true; }
-  S.styles.put(id, b, prop, value); S.dirtyStyles = true; refreshCss(); syncBar();
+  S.styles.put(id, b, prop, value); S.dirtyStyles = true;
 }
 const found = (el, prop) => { const id = el.getAttribute('data-e'); const r = id && S.styles.lookup(id, bucket(), prop); if (r) return r; const i = el.style?.getPropertyValue(prop); return i ? { value: i, from: 'inline' } : null; };
 const RAW = /^(opacity|z-index|font-weight|line-height|flex-grow|flex-shrink|order)$/;
@@ -748,4 +748,4 @@ if (embedded) {
 else recall().then((handle) => { if (handle) { const b = $('#last'); b.hidden = false; b.append(` ${handle.name}`); b.addEventListener('click', () => openLast(handle)); } });
 window.__pastaviva = S;
 
-export { S, $, h, icon, button, iconBtn, toast, dialog, confirmBox, prompt, codeBox, guard, field, textIn, selectIn, check, colorIn, devicesRow, change, remind, refresh, refreshCss, renderAll, renderFrame, renderPanels, renderLeft, renderRight, renderTools, syncBar, syncRows, select, setStyle, found, bucket, setWidth, layout, shown, source, fdoc, frame, viewFrame, stage, over, boxOf, setBox, poses, pinOf, nameOf, canType, isBox, insertHtml, autoSpot, addBlock, expand, freshIds, newId, importPage, openPage, commitPage, pagesList, rel, chooseFile, upload, addUpload, start, openPicker, save, download, undo, redo, duplicate, removeSel, shift, copySel, paste, toggleView, openView, closeView, startText, finishText, findDrop, showDrop, dropAt, beginDrag, endDrag, newPage, editFile, slug, hex, DEVICES, RANGES, TRIGGERS, FONTS, GOOGLE, MOTOR, MOTOR3D };
+export { S, $, h, icon, button, iconBtn, toast, dialog, confirmBox, prompt, codeBox, guard, field, textIn, selectIn, check, colorIn, devicesRow, change, remind, refresh, refreshCss, renderAll, renderFrame, renderPanels, renderLeft, renderRight, renderTools, syncBar, syncRows, select, setStyle, found, bucket, setWidth, layout, shown, source, fdoc, frame, viewFrame, stage, over, boxOf, setBox, poses, pinOf, nameOf, canType, isBox, insertHtml, autoSpot, addBlock, expand, freshIds, newId, importPage, openPage, commitPage, pagesList, rel, chooseFile, upload, addUpload, start, openPicker, save, download, undo, redo, duplicate, removeSel, shift, copySel, paste, toggleView, openView, closeView, startText, finishText, findDrop, showDrop, dropAt, beginDrag, endDrag, newPage, editFile, deleteFile, slug, selection, jumpTo, snap, isDirty, place, rewriteCss, putStyle, hex, DEVICES, RANGES, TRIGGERS, FONTS, GOOGLE, MOTOR, MOTOR3D };
