@@ -42,3 +42,5 @@ dialog.history{width:96vw;height:92vh;max-width:none;max-height:none;padding:0;o
 #bar button{white-space:nowrap}
 @media (max-width:1640px){.find span:last-child{display:none}.find{width:30px;padding:0}}
 #sel.low [data-d=s],#sel.low [data-d=se]{display:none}
+@media (max-width:1180px){#bar{grid-template-columns:minmax(0,1fr) auto auto;gap:10px}#bar .group.end{flex:none}#bar .group.end>*{flex:none}}
+@media (min-width:861px) and (max-width:1060px){#bar .group.end button:not(.ib,.find,.primary){font-size:0;gap:0;width:30px;padding:0}}
