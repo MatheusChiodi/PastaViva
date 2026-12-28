@@ -1,14 +1,16 @@
 # PastaViva
 
-Editor visual de sites em um arquivo só (`dist/pastaviva.html`). Abre uma pasta do computador e grava nela.
+Editor visual de sites que abre uma pasta do computador e grava nela. Funciona no Chrome e no Edge: https://pastaviva.vercel.app
 
 - `npm install` e `npm run build` geram `dist/pastaviva.html`.
-- `CHROME=/caminho/do/chrome npm test` roda os testes em um navegador real. `ONLY=pasta` roda um só.
+- `CHROME=/caminho/do/chrome npm test` roda os testes em um navegador real. `ONLY=pasta` roda um só. Os testes ficam em `test/casos/`, um arquivo por funcionalidade.
+- O envio para `main` publica na Vercel. `dist/` não vai para o repositório.
 
 Na pasta do site, o editor cria `pastaviva/`: `estilos.css` (estilos por aparelho), `motor.js` (animações), `motor-3d.js` (three.js) e `originais/` (cópia de cada arquivo antes da primeira gravação).
 
 | Arquivo | O que faz |
 | --- | --- |
+| `src/registro.js`, `src/modulos.js` | Encaixe de funcionalidades novas, uma por arquivo |
 | `src/main.js` | Tela, seleção, painéis, salvar |
 | `src/page.js` | HTML de edição e de visualização |
 | `src/fs.js` | Leitura e gravação da pasta, ZIP |

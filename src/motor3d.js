@@ -1,6 +1,10 @@
 /* PastaViva: cenas 3D com three.js. Lê data-scene e desenha dentro do elemento. */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { Font } from 'three/examples/jsm/loaders/FontLoader.js';
+import typeface from 'virtual:letras';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -11,6 +15,8 @@ function material(c) {
   if (c.material === 'vidro') return new THREE.MeshPhysicalMaterial({ color, roughness: 0.06, transmission: 1, thickness: 1.1, ior: 1.4 });
   if (c.material === 'fosco') return new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
   if (c.material === 'arame') return new THREE.MeshBasicMaterial({ color, wireframe: true });
+  if (c.material === 'luz') return new THREE.MeshBasicMaterial({ color, toneMapped: false });
+  if (c.material === 'plastico') return new THREE.MeshPhysicalMaterial({ color, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.12 });
   if (c.material === 'facetado') return new THREE.MeshStandardMaterial({ color, roughness: 0.5, flatShading: true });
   return new THREE.MeshStandardMaterial({ color, metalness: 0.95, roughness: 0.2 });
 }
@@ -22,6 +28,10 @@ const GEOMETRY = {
   no: () => new THREE.TorusKnotGeometry(0.85, 0.28, 220, 32),
   cristal: () => new THREE.IcosahedronGeometry(1.3, 0),
   cone: () => new THREE.ConeGeometry(1.1, 2, 64),
+  placa: () => new RoundedBoxGeometry(2, 1.3, 0.12, 6, 0.06),
+  caixa: () => new RoundedBoxGeometry(1.6, 1.6, 1.6, 6, 0.22),
+  cilindro: () => new THREE.CylinderGeometry(0.9, 0.9, 1.6, 64),
+  aro: () => new THREE.TorusGeometry(1.4, 0.05, 24, 160),
   capsula: () => new THREE.CapsuleGeometry(0.65, 1.2, 16, 48),
 };
 
@@ -96,6 +106,74 @@ function points(c, wave) {
   return { mesh, tick };
 }
 
+/* ---------- cenas do Estúdio 3D ---------- */
+let font;
+function glow(color, size) {
+  const cv = Object.assign(document.createElement('canvas'), { width: 128, height: 128 }), x = cv.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(0.35, 'rgba(255,255,255,.14)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), color, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); s.scale.setScalar(size); s.raycast = () => {}; return s;
+}
+const COPY = {
+  anel: (i, n, r) => { const a = (i / n) * Math.PI * 2; return [[Math.cos(a) * r, 0, Math.sin(a) * r], [0, -a, 0]]; },
+  roda: (i, n, r) => { const a = (i / n) * Math.PI * 2; return [[Math.cos(a) * r, Math.sin(a) * r, 0], [0, 0, a]]; },
+  espiral: (i, n, r) => { const a = i * 0.55; return [[Math.cos(a) * r, (i / n - 0.5) * r * 2.4, Math.sin(a) * r], [0, -a, 0]]; },
+  tunel: (i, n, r) => [[0, 0, -i * r * 0.6], [0, 0, i * 0.18]],
+  grade: (i, n, r) => { const s = Math.ceil(Math.sqrt(n)); return [[(i % s - (s - 1) / 2) * r, (Math.floor(i / s) - (s - 1) / 2) * r, 0], [0, 0, 0]]; },
+  esfera: (i, n, r) => { const y = 1 - (2 * (i + 0.5)) / n, q = Math.sqrt(1 - y * y), a = i * 2.39996; return [[Math.cos(a) * q * r, y * r, Math.sin(a) * q * r], [y, -a, 0]]; },
+};
+/** Monta um objeto do estúdio. Devolve o grupo e a função que o anima. */
+export function buildObject(o, opts = {}) {
+  const group = new THREE.Group(); let tick = null;
+  const add = (make) => {
+    const n = Math.min(240, Math.max(1, num(o.copies, 1)));
+    if (n === 1) return group.add(make());
+    const base = make();
+    for (let i = 0; i < n; i++) { const c = i ? base.clone() : base, [p, r] = (COPY[o.layout] || COPY.anel)(i, n, num(o.spread, 2.5)), h = new THREE.Group(); h.position.set(...p); h.rotation.set(...r); h.add(c); group.add(h); }
+  };
+  if (o.type === 'texto') {
+    font ||= new Font(typeface);
+    const g = new TextGeometry(o.text || 'Texto', { font, size: 0.8, depth: num(o.depth, 0.25), curveSegments: 8, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.02, bevelSegments: 3 }); g.center();
+    add(() => new THREE.Mesh(g, material(o)));
+  } else if (o.type === 'liquido') { const l = liquid(o); group.add(l.mesh); tick = l.tick; }
+  else if (o.type === 'planeta') group.add(new THREE.Mesh(new THREE.SphereGeometry(1.2, 96, 64), new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: 0.15, ...planetTexture(o) })));
+  else if (o.type === 'particulas' || o.type === 'ondas') { const p = points(o, o.type === 'ondas'); p.mesh.raycast = () => {}; group.add(p.mesh); tick = p.tick; }
+  else if (o.type === 'modelo') loadModel(opts.resolve ? opts.resolve(o.model) : o.model, group, (t) => { tick = t; }, opts);
+  else { const g = (GEOMETRY[o.type] || GEOMETRY.caixa)(), m = material(o); add(() => { const x = new THREE.Mesh(g, m); if (o.material === 'luz') x.add(glow(o.color || '#ffffff', 5)); return x; }); }
+  const spin = o.spin || 0, float = o.float || 0, inner = new THREE.Group(); if (group.children.length) inner.add(...group.children); group.add(inner);
+  return { group, tick(t) { inner.rotation.y = t * spin; inner.position.y = Math.sin(t * 1.3) * float; if (tick) tick(t); }, get inner() { return inner; } };
+}
+function loadModel(url, root, setTick, opts) {
+  if (!url) return;
+  new GLTFLoader().load(url, (g) => {
+    if (opts.dead?.()) return;
+    const b = new THREE.Box3().setFromObject(g.scene), size = b.getSize(new THREE.Vector3()), mid = b.getCenter(new THREE.Vector3()), k = 2.4 / Math.max(size.x, size.y, size.z, 1e-6);
+    g.scene.position.copy(mid).multiplyScalar(-k); g.scene.scale.setScalar(k); (root.children[0] || root).add(g.scene);
+    if (g.animations.length) { const mx = new THREE.AnimationMixer(g.scene); g.animations.forEach((a) => mx.clipAction(a).play()); let last = 0; setTick((t) => { mx.update(Math.max(0, t - last)); last = t; }); }
+  }, undefined, (e) => console.error('Não foi possível carregar o modelo 3D. Abra o site por um servidor, não direto do arquivo.', e));
+}
+/** Valor entre dois quadros, com aceleração suave. */
+export function sampleFrames(frames, p) {
+  const list = [...(frames || [])].sort((a, b) => a.at - b.at); if (!list.length) return null;
+  const at = p * 100; if (at <= list[0].at) return list[0]; const last = list[list.length - 1]; if (at >= last.at) return last;
+  const i = list.findIndex((f) => f.at > at), a = list[i - 1], b = list[i], t = (at - a.at) / (b.at - a.at), k = t * t * (3 - 2 * t), out = { at };
+  for (const key of ['pos', 'rot', 'scale', 'look']) if (a[key] && b[key]) out[key] = a[key].map((v, j) => lerp(v, b[key][j], k));
+  return out;
+}
+/** Monta a cena inteira do estúdio dentro de scene. */
+export function buildStudio(c, scene, opts = {}) {
+  const items = (c.objects || []).map((o) => { const b = buildObject(o, opts); b.group.userData.id = o.id; scene.add(b.group); return { o, ...b, tick: b.tick }; });
+  const sun = new THREE.DirectionalLight(c.lightColor || '#ffffff', num(c.light, 2.5)); scene.add(sun, new THREE.AmbientLight('#ffffff', num(c.ambient, 0.2)));
+  const a = (num(c.lightAngle, 40) * Math.PI) / 180; sun.position.set(Math.sin(a) * 6, 4, Math.cos(a) * 6);
+  scene.environmentIntensity = num(c.env, 0.8); if (c.fog) scene.fog = new THREE.Fog(c.fogColor || '#ffffff', 4, num(c.fog, 20));
+  return {
+    items,
+    update(t, p, camera) {
+      for (const { o, group, tick } of items) { const f = sampleFrames(o.frames, p) || o; group.position.set(...(f.pos || o.pos || [0, 0, 0])); group.rotation.set(...(f.rot || o.rot || [0, 0, 0])); group.scale.set(...(f.scale || o.scale || [1, 1, 1])); tick(t); }
+      if (camera) { const f = sampleFrames(c.camera, p) || { pos: [0, 0, 7], look: [0, 0, 0] }; camera.position.set(...f.pos); camera.lookAt(...f.look); }
+    },
+  };
+}
+
 export function mount(el, opts = {}) {
   let host = el;
   const c = JSON.parse(el.getAttribute('data-scene') || '{}');
@@ -117,7 +195,10 @@ export function mount(el, opts = {}) {
   let tick = null, custom = null, dead = false, raf = 0;
   const isPoints = c.type === 'particulas' || c.type === 'ondas';
 
-  if (c.type === 'planeta') {
+  let studio = null;
+  if (c.type === 'estudio') {
+    scene.environment = env; scene.remove(sun, root); studio = buildStudio(c, scene, { resolve: opts.resolve, dead: () => dead });
+  } else if (c.type === 'planeta') {
     sun.intensity = 4; scene.add(new THREE.AmbientLight('#8fa0ff', 0.12));
     root.add(new THREE.Mesh(new THREE.SphereGeometry(1.2, 96, 64), new THREE.MeshStandardMaterial({ roughness: 1, ...planetTexture(c) })));
   } else if (isPoints) {
@@ -130,15 +211,7 @@ export function mount(el, opts = {}) {
     catch (e) { console.error('Erro no código da cena 3D:', e); }
   } else if (c.type === 'modelo') {
     scene.environment = env;
-    const url = opts.resolve ? opts.resolve(c.model) : c.model;
-    if (url) new GLTFLoader().load(url, (g) => {
-      if (dead) return;
-      const b = new THREE.Box3().setFromObject(g.scene), size = b.getSize(new THREE.Vector3()), mid = b.getCenter(new THREE.Vector3());
-      const k = 2.4 / Math.max(size.x, size.y, size.z, 1e-6);
-      g.scene.position.copy(mid).multiplyScalar(-k); g.scene.scale.setScalar(k);
-      root.add(g.scene);
-      if (g.animations.length) { const mx = new THREE.AnimationMixer(g.scene); g.animations.forEach((a) => mx.clipAction(a).play()); let last = 0; tick = (t) => { mx.update(t - last); last = t; }; }
-    }, undefined, (e) => console.error('Não foi possível carregar o modelo 3D. Abra o site por um servidor, não direto do arquivo.', e));
+    loadModel(opts.resolve ? opts.resolve(c.model) : c.model, root, (t) => { tick = t; }, { dead: () => dead });
   } else {
     scene.environment = env;
     if (c.type === 'liquido') { const l = liquid(c); root.add(l.mesh); tick = l.tick; }
@@ -174,6 +247,12 @@ export function mount(el, opts = {}) {
     const target = s.on ? (opts.progress?.(host) ?? window.PastaViva.progress(host, s.range)) : 0;
     p = p == null ? target : p + (target - p) * 0.12;
     mouse.x += (mouse.tx - mouse.x) * 0.06; mouse.y += (mouse.ty - mouse.y) * 0.06;
+    if (studio) {
+      studio.update(time, p, camera); camera.position.x += mouse.x * 1.2; camera.position.y -= mouse.y * 0.8;
+      // Em telas em pé o campo de visão abre para a composição caber.
+      camera.fov = camera.aspect < 1 ? Math.min(75, 40 / Math.max(0.5, camera.aspect)) : 40; camera.updateProjectionMatrix();
+      renderer.render(scene, camera); return;
+    }
     // Em telas em pé a câmera recua para o objeto caber na largura.
     const dist = (isPoints ? 5 : 5.6) * (isPoints ? 1 : Math.max(1, 0.85 / camera.aspect));
     const half = Math.tan((camera.fov * Math.PI) / 360) * dist;
@@ -201,7 +280,7 @@ export function mount(el, opts = {}) {
 }
 
 window.THREE = THREE;
-window.PastaViva3D = { mount };
+window.PastaViva3D = { mount, buildObject, buildStudio, sampleFrames, RoomEnvironment, RoundedBoxGeometry };
 if (!window.__PASTAVIVA_EDITOR) {
   const boot = () => document.querySelectorAll('[data-scene]').forEach((el) => mount(el, { resolve: window.__pastavivaResolve }));
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

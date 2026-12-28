@@ -3,6 +3,8 @@ import { Folder, remember, recall, resolve, relative, TEXT, IMAGE, VIDEO, MODEL,
 import { Styles, declarations, TABLET, CELULAR } from './styles.js';
 import { Page, OLD_CSS, CSS_PATH, MOTOR_PATH, MOTOR3D_PATH, editHtml, viewHtml, rewrite, rewriteCss } from './page.js';
 import { GROUPS, BLANK, EXAMPLE, PRESETS, SCROLL_PRESETS, SCENES } from './blocks.js';
+import { ext } from './registro.js';
+import './modulos.js';
 import icons from 'virtual:icons';
 
 const MOTOR = document.getElementById('rt-motor').textContent, MOTOR3D = document.getElementById('rt-motor3d').textContent;
@@ -228,14 +230,19 @@ function mountScenes() {
 }
 /* Cenas presas: mostra um ponto da rolagem por vez, escolhido no controle flutuante. */
 const pinOf = (el) => el?.closest?.('[data-pin]') || null;
-function pinAt(node) { const p = pinOf(source(node)); return p ? S.pins.get(p) ?? 0 : null; }
+const ask = (list, ...a) => { for (const f of list) { const v = f(...a); if (v != null) return v; } return null; };
+function pinAt(node) { const el = source(node), p = pinOf(el); return ask(ext.progress, el) ?? (p ? S.pins.get(p) ?? 0 : null); }
 let unpose = [];
 function poses() {
   unpose.forEach((f) => f()); unpose = [];
-  for (const el of fdoc().querySelectorAll('[data-pin] [data-motion]')) {
-    const p = pinAt(el);
-    for (const m of window.PastaViva.read(el)) if (m?.on === 'scroll' && m.frames) try { unpose.push(window.PastaViva.pose(el, m, p)); } catch { /* quadro inválido */ }
-    el.style.pointerEvents = +frame.contentWindow.getComputedStyle(el).opacity < 0.05 ? 'none' : '';
+  for (const el of fdoc().querySelectorAll('[data-motion]')) {
+    const src = source(el), pin = pinOf(src); let posed = false;
+    for (const m of window.PastaViva.read(el)) {
+      if (!m?.frames) continue;
+      const at = ask(ext.pose, src, m) ?? (pin && m.on === 'scroll' ? S.pins.get(pin) ?? 0 : null);
+      if (at != null) try { unpose.push(window.PastaViva.pose(el, m, at)); posed = true; } catch { /* quadro inválido */ }
+    }
+    el.style.pointerEvents = posed && pin && +frame.contentWindow.getComputedStyle(el).opacity < 0.05 ? 'none' : '';
   }
 }
 
@@ -316,11 +323,12 @@ function renderTools() {
     h('span.grab', { draggable: true, title: 'Arraste para mover', ondragstart: (e) => beginDrag(e, { move: el }), ondragend: endDrag }, icon('grip-vertical'), nameOf(el)),
     par && par.localName !== 'html' && iconBtn('Selecionar o que está em volta', 'corner-left-up', () => select(par)),
     iconBtn('Mover para cima', 'arrow-up', () => shift(-1)), iconBtn('Mover para baixo', 'arrow-down', () => shift(1)),
+    ...ext.tools.map((f) => f(el)),
     canType(el) && iconBtn('Editar texto', 'pencil', () => startText(el)),
     iconBtn('Duplicar', 'copy', duplicate), iconBtn('Remover', 'trash-2', removeSel),
   ];
   const slider = pin && !S.editing && h('label.pinrow', 'Rolagem', h('input', { type: 'range', min: 0, max: 100, value: String((S.pins.get(pin) ?? 0) * 100), oninput: (e) => { S.pins.set(pin, e.target.value / 100); poses(); } }));
-  tools.replaceChildren(...[h('div.row', row), slider].filter(Boolean));
+  tools.replaceChildren(...[h('div.row', row.filter(Boolean)), slider].filter(Boolean));
 }
 
 /* ---------- eventos dentro da página ---------- */
@@ -333,6 +341,7 @@ function wire(d) {
   d.addEventListener('dblclick', (e) => { let el = source(e.target); while (el && !canType(el)) el = el.parentElement; if (el && !S.editing) { e.preventDefault(); select(el); startText(el); } });
   d.addEventListener('submit', (e) => e.preventDefault());
   d.addEventListener('keydown', keys);
+  ext.wire.forEach((f) => f(d));
   d.addEventListener('dragover', (e) => { if (!S.drag && !e.dataTransfer.types.includes('Files')) return; e.preventDefault(); showDrop(findDrop(e.target, e.clientX, e.clientY)); });
   d.addEventListener('dragleave', (e) => { if (!e.relatedTarget) showDrop(null); });
   d.addEventListener('drop', guard(async (e) => {
@@ -432,6 +441,7 @@ function keys(e) {
   if (!S.page || document.querySelector('dialog[open]')) return;
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   if (mod && k === 's') { e.preventDefault(); return save(); }
+  if (!S.editing && ext.keys.some((f) => f(e))) return;
   if (S.editing) { if (k === 'escape') { e.preventDefault(); finishText(); } else if (k === 'enter' && !e.shiftKey) { e.preventDefault(); fdoc().execCommand('insertLineBreak'); } return; }
   if (S.view) { if (k === 'escape') toggleView(); return; }
   if (/^(input|textarea|select)$/.test(e.target.localName) && e.target.ownerDocument === document) return;
@@ -514,21 +524,23 @@ function syncBar() {
     h('div.group.end',
       !S.view && iconBtn('Desfazer (Ctrl+Z)', 'undo-2', undo, { disabled: !S.undo.length }), !S.view && iconBtn('Refazer (Ctrl+Y)', 'redo-2', redo, { disabled: !S.redo.length }),
       iconBtn('Baixar ZIP do site', 'download', download),
+      ...ext.bar.map((f) => f()),
       button(S.view ? 'Voltar a editar' : 'Visualizar', S.view ? 'pencil' : 'play', toggleView),
       button(S.folder.handle ? 'Salvar' : 'Salvar ZIP', 'save', save, '.primary', { disabled: !dirty, title: 'Ctrl+S' })));
   document.title = `${dirty ? '● ' : ''}${S.folder.name} no PastaViva`;
 }
-function renderPanels() { renderLeft(); renderRight(); renderTools(); }
+function renderPanels() { renderLeft(); renderRight(); renderTools(); ext.rendered.forEach((f) => f()); }
 const renderLeftIf = (t) => S.left === t && renderLeft();
 const tabs = (cur, list, go) => h('div.tabs', { role: 'tablist' }, list.map(([k, n]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(cur === k), onclick: () => go(k) }, n)));
 function keepScroll(panel, ...kids) { const y = panel.lastElementChild?.scrollTop || 0; panel.replaceChildren(...kids); panel.lastElementChild.scrollTop = y; }
 
 function renderLeft() {
   if (!S.page) return;
-  const body = { add: addPanel, layers: layersPanel, files: filesPanel }[S.left]();
+  const list = [{ id: 'add', label: 'Adicionar', order: 1, render: addPanel }, { id: 'layers', label: 'Camadas', order: 2, render: layersPanel }, { id: 'files', label: 'Arquivos', order: 9, render: filesPanel }, ...ext.left].sort((a, b) => a.order - b.order);
+  const body = (list.find((t) => t.id === S.left) || list[0]).render();
   const p = $('#left'), same = p.dataset.tab === S.left; p.dataset.tab = S.left;
   if (!same) p.replaceChildren();
-  keepScroll(p, tabs(S.left, [['add', 'Adicionar'], ['layers', 'Camadas'], ['files', 'Arquivos']], (k) => { S.left = k; renderLeft(); }), h('div.scroll', body));
+  keepScroll(p, tabs(S.left, list.map((t) => [t.id, t.label]), (k) => { S.left = k; renderLeft(); }), h('div.scroll', body));
 }
 const addPanel = () => GROUPS.map(([g, list]) => h('section.blocks', h('h3', g), h('div.grid', list.map((b) => h('button', { type: 'button', draggable: true, title: 'Clique ou arraste para a página', onclick: () => addBlock(b), ondragstart: (e) => beginDrag(e, { block: b }), ondragend: endDrag }, icon(b[1]), h('span', b[0]))))));
 function layersPanel() {
@@ -565,7 +577,7 @@ function renderRight() {
   if (!S.page) return; rows = [];
   const p = $('#right'), el = S.sel;
   if (!el) return keepScroll(p, h('div.head', h('strong', 'Página')), h('div.scroll', pagePanel()));
-  const body = { style: stylePanel, content: contentPanel, motion: motionPanel }[S.right](el);
+  const body = [{ style: stylePanel, content: contentPanel, motion: motionPanel }[S.right](el), ext[S.right].map((f) => f(el))];
   if (p.dataset.tab !== S.right) p.replaceChildren(); p.dataset.tab = S.right;
   keepScroll(p, tabs(S.right, [['style', 'Estilo'], ['content', 'Conteúdo'], ['motion', 'Animação']], (k) => { S.right = k; renderRight(); }), h('div.scroll', body));
 }
@@ -735,3 +747,5 @@ if (embedded) {
 } else if (!canPick) $('#support').textContent = 'Neste navegador o site é salvo como ZIP. Para gravar direto na pasta, use o Chrome ou o Edge no computador.';
 else recall().then((handle) => { if (handle) { const b = $('#last'); b.hidden = false; b.append(` ${handle.name}`); b.addEventListener('click', () => openLast(handle)); } });
 window.__pastaviva = S;
+
+export { S, $, h, icon, button, iconBtn, toast, dialog, confirmBox, prompt, codeBox, guard, field, textIn, selectIn, check, colorIn, devicesRow, change, remind, refresh, refreshCss, renderAll, renderFrame, renderPanels, renderLeft, renderRight, renderTools, syncBar, syncRows, select, setStyle, found, bucket, setWidth, layout, shown, source, fdoc, frame, viewFrame, stage, over, boxOf, setBox, poses, pinOf, nameOf, canType, isBox, insertHtml, autoSpot, addBlock, expand, freshIds, newId, importPage, openPage, commitPage, pagesList, rel, chooseFile, upload, addUpload, start, openPicker, save, download, undo, redo, duplicate, removeSel, shift, copySel, paste, toggleView, openView, closeView, startText, finishText, findDrop, showDrop, dropAt, beginDrag, endDrag, newPage, editFile, slug, hex, DEVICES, RANGES, TRIGGERS, FONTS, GOOGLE, MOTOR, MOTOR3D };

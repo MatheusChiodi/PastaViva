@@ -89,6 +89,7 @@
     const max = el.ownerDocument.documentElement.scrollHeight - vh;
     const { top, height } = box(el);
     let a, b;
+    if (el.offsetTop === undefined && !el.parentElement) return 0;
     if (range === 'entrada') { a = top - vh; b = top - vh * 0.35; }
     else if (range === 'saida') { a = top; b = top + height; }
     else if (range === 'pagina') { a = 0; b = max; }
@@ -97,8 +98,8 @@
     return b <= a ? 1 : clamp((y - a) / (b - a));
   }
 
-  function read(el) {
-    try { const m = JSON.parse(el.getAttribute('data-motion')); return Array.isArray(m) ? m : [m]; }
+  function read(el, name = 'data-motion') {
+    try { const m = JSON.parse(el.getAttribute(name)); return Array.isArray(m) ? m : [m]; }
     catch { return []; }
   }
 
@@ -121,11 +122,11 @@
     })).then(() => unsplit(el));
   }
 
-  /** Mostra o elemento parado em um ponto da animação de scroll, para editar cenas presas. */
-  function pose(el, m, p) {
-    const from = (m.from ?? 0) / 100, to = (m.to ?? 100) / 100;
-    const a = el.animate(keyframes(m.frames, false), { duration: 1000, fill: 'both' });
-    a.pause(); a.currentTime = clamp((p - from) / Math.max(0.001, to - from)) * 1000;
+  /** Mostra o elemento parado em um ponto da animação, para a linha do tempo do editor. */
+  function pose(el, m, at) {
+    const scroll = m.on === 'scroll', from = (m.from ?? 0) / 100, to = (m.to ?? 100) / 100;
+    const a = el.animate(keyframes(m.frames, false), scroll ? { duration: 1000, fill: 'both' } : timing(m));
+    a.pause(); a.currentTime = scroll ? clamp((at - from) / Math.max(0.001, to - from)) * 1000 : at;
     return () => a.cancel();
   }
 
@@ -168,8 +169,88 @@
         }
         undo.push(() => unsplit(el));
       }
+      for (const el of doc.querySelectorAll('[data-fx]')) for (const f of read(el, 'data-fx')) {
+        if (f && FX[f.type] && allowed(f.off) && (!reduced || f.type === 'fundo')) try { FX[f.type](el, f); } catch (e) { console.error(e); }
+      }
       update();
     }
+
+    const listen = (target, events) => {
+      for (const [k, f] of Object.entries(events)) target.addEventListener(k, f, { passive: true });
+      undo.push(() => { for (const [k, f] of Object.entries(events)) target.removeEventListener(k, f); });
+    };
+    const seen = (el, fn) => {
+      let done = false;
+      tick.push(() => { const r = el.getBoundingClientRect(); if (!done && r.top < win.innerHeight * 0.9 && r.bottom > 0) { done = true; fn(); } });
+    };
+    // Quadro a quadro só enquanto o elemento está na tela.
+    const frames = (el, fn) => {
+      let id = 0, last = performance.now();
+      const step = (now) => { id = win.requestAnimationFrame(step); const r = el.getBoundingClientRect(); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (r.bottom > -100 && r.top < win.innerHeight + 100) fn(dt, now / 1000); };
+      id = win.requestAnimationFrame(step); undo.push(() => win.cancelAnimationFrame(id));
+    };
+    const keep = (el, ...props) => { const old = props.map((p) => el.style.getPropertyValue(p)); undo.push(() => props.forEach((p, i) => el.style.setProperty(p, old[i]))); };
+    const n = (v, d) => (v == null || v === '' || isNaN(+v) ? d : +v);
+
+    const FX = {
+      inclinar(el, f) {
+        keep(el, 'transform', 'transition'); const max = n(f.amount, 12);
+        listen(el, {
+          pointermove: (e) => { const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5; el.style.transition = 'transform .12s'; el.style.transform = `perspective(900px) rotateX(${-y * max * 2}deg) rotateY(${x * max * 2}deg)`; },
+          pointerleave: () => { el.style.transition = 'transform .6s cubic-bezier(.2,.8,.2,1)'; el.style.transform = ''; },
+        });
+      },
+      ima(el, f) {
+        keep(el, 'translate', 'transition'); const k = n(f.amount, 40) / 100;
+        listen(win, { pointermove: (e) => {
+          const r = el.getBoundingClientRect(), x = e.clientX - (r.left + r.width / 2), y = e.clientY - (r.top + r.height / 2), near = Math.abs(x) < r.width / 2 + 70 && Math.abs(y) < r.height / 2 + 70;
+          el.style.transition = near ? 'translate .15s' : 'translate .6s cubic-bezier(.34,1.8,.5,1)'; el.style.translate = near ? `${x * k}px ${y * k}px` : '';
+        } });
+      },
+      luz(el, f) {
+        const glow = doc.createElement('span'); glow.setAttribute('aria-hidden', 'true'); const size = n(f.amount, 420);
+        glow.style.cssText = `position:absolute;left:0;top:0;width:${size}px;height:${size}px;margin:${-size / 2}px;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .4s;background:radial-gradient(closest-side,${f.color || '#ffffff'},transparent);mix-blend-mode:soft-light`;
+        keep(el, 'position', 'overflow'); if (win.getComputedStyle(el).position === 'static') el.style.position = 'relative'; el.style.overflow = 'clip'; el.append(glow); undo.push(() => glow.remove());
+        listen(el, { pointermove: (e) => { const r = el.getBoundingClientRect(); glow.style.translate = `${e.clientX - r.left}px ${e.clientY - r.top}px`; glow.style.opacity = 1; }, pointerleave: () => { glow.style.opacity = 0; } });
+      },
+      letreiro(el, f) {
+        const html = el.innerHTML, unitEl = doc.createElement('span'); unitEl.innerHTML = html; unitEl.style.cssText = 'display:inline-block;white-space:nowrap;padding-right:.35em;flex-shrink:0';
+        const track = doc.createElement('span'); track.style.cssText = 'display:inline-flex;will-change:transform'; keep(el, 'overflow', 'white-space'); el.style.overflow = 'clip'; el.style.whiteSpace = 'nowrap'; el.replaceChildren(track); track.append(unitEl);
+        const copies = Math.min(20, Math.ceil(win.innerWidth / Math.max(40, unitEl.offsetWidth)) + 1);
+        for (let i = 0; i < copies; i++) { const c = unitEl.cloneNode(true); c.setAttribute('aria-hidden', 'true'); track.append(c); }
+        undo.push(() => { el.innerHTML = html; });
+        let x = 0, lastY = win.scrollY, boost = 0; const speed = n(f.amount, 80);
+        frames(el, (dt) => { const y = win.scrollY; boost += ((y - lastY) * 6 - boost) * 0.1; lastY = y; const w = unitEl.offsetWidth || 1; x = (((x + (speed + Math.abs(boost)) * dt * (f.reverse ? -1 : 1)) % w) + w) % w; track.style.transform = `translateX(${-x}px)`; });
+      },
+      contar(el, f) {
+        const text = el.textContent, m = text.match(/\d[\d.,]*/); if (!m) return; undo.push(() => { el.textContent = text; });
+        const dec = (m[0].match(/,(\d+)$/) || [])[1]?.length || 0, total = parseFloat(m[0].replace(/\./g, '').replace(',', '.')), group = /\.\d{3}/.test(m[0]);
+        const put = (v) => { el.textContent = text.replace(m[0], v.toLocaleString('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: group })); };
+        put(0); seen(el, () => { const t0 = performance.now(), dur = n(f.amount, 1600); const step = (t) => { const k = clamp((t - t0) / dur); put(total * (1 - (1 - k) ** 4)); if (k < 1) win.requestAnimationFrame(step); else el.textContent = text; }; win.requestAnimationFrame(step); });
+      },
+      embaralhar(el, f) {
+        const text = el.textContent, chars = 'abcdefghijklmnopqrstuvwxyz0123456789#%&*'; undo.push(() => { el.textContent = text; }); el.setAttribute('aria-label', text); undo.push(() => el.removeAttribute('aria-label'));
+        const run = () => { const t0 = performance.now(), dur = n(f.amount, 1100); const step = (t) => { const k = (t - t0) / dur; el.textContent = [...text].map((c, i) => (/\s/.test(c) || i / text.length < k ? c : chars[(Math.random() * chars.length) | 0])).join(''); if (k < 1) win.requestAnimationFrame(step); else el.textContent = text; }; win.requestAnimationFrame(step); };
+        seen(el, run); listen(el, { pointerenter: run });
+      },
+      desenhar(el) {
+        const paths = [...el.querySelectorAll('path,line,circle,polyline,polygon,rect,ellipse')];
+        for (const p of paths) { const len = p.getTotalLength?.() || 0; keep(p, 'stroke-dasharray', 'stroke-dashoffset'); p.style.strokeDasharray = len; tick.push(() => { p.style.strokeDashoffset = len * (1 - progress(el, 'entrada')); }); }
+      },
+      fundo(el, f) {
+        const body = doc.body; keep(body, 'background-color', 'transition'); body.style.transition = 'background-color .7s';
+        tick.push(() => { const r = (el.closest('.pastaviva-pin') || el).getBoundingClientRect(), mid = win.innerHeight / 2, on = r.top <= mid && r.bottom > mid; if (on) { body.style.backgroundColor = f.color || '#ffffff'; body.__fundo = el; } else if (body.__fundo === el) { body.style.backgroundColor = ''; body.__fundo = null; } });
+      },
+      empilhar(el) {
+        const cards = [...el.children]; cards.forEach((c, i) => { keep(c, 'position', 'top', 'scale', 'transform-origin'); c.style.position = 'sticky'; c.style.top = `calc(12vh + ${i * 18}px)`; c.style.transformOrigin = 'top center'; });
+        tick.push(() => cards.forEach((c, i) => { const next = cards[i + 1]; if (!next) return; const a = next.getBoundingClientRect().top, b = c.getBoundingClientRect(); c.style.scale = 1 - 0.06 * clamp(1 - (a - b.top) / Math.max(1, b.height)); }));
+      },
+      rastro(el, f) {
+        const imgs = [...el.querySelectorAll('img')]; let i = 0, lx = 0, ly = 0; if (!imgs.length) return;
+        keep(el, 'position'); if (win.getComputedStyle(el).position === 'static') el.style.position = 'relative';
+        listen(el, { pointermove: (e) => { if (Math.hypot(e.clientX - lx, e.clientY - ly) < n(f.amount, 90)) return; lx = e.clientX; ly = e.clientY; const r = el.getBoundingClientRect(), c = imgs[i++ % imgs.length].cloneNode(); c.removeAttribute('data-e'); c.style.cssText = `position:absolute;left:${lx - r.left}px;top:${ly - r.top}px;width:180px;height:auto;translate:-50% -50%;pointer-events:none;z-index:5`; el.append(c); c.animate([{ scale: 0.4, opacity: 0 }, { scale: 1, opacity: 1, offset: 0.25 }, { scale: 0.9, opacity: 0 }], { duration: 1100, easing: 'ease-out' }).finished.then(() => c.remove()).catch(() => c.remove()); } });
+      },
+    };
 
     function scrub(el, m, parts, kf) {
       const anims = parts.map((p) => { const a = p.animate(kf, { duration: 1000, fill: 'both' }); a.pause(); return a; });
@@ -237,7 +318,7 @@
     reducedQuery.addEventListener('change', restart);
   }
 
-  window.PastaViva = { start, play, pose, read, progress, clamp, EASES };
+  window.PastaViva = { start, timing, play, pose, read, progress, clamp, EASES };
   if (window.__PASTAVIVA_EDITOR) return;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => start(window));
   else start(window);
