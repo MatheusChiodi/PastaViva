@@ -28,12 +28,13 @@ export default ({ test, ok, openSite, F, V, css, block, read, shots }) => {
     ok('uma faixa por texto', (await p.locator('#linha .barra').count()) === 3);
     const rb = await p.locator('#linha .regua').boundingBox(); await p.mouse.click(rb.x + rb.width * 0.5, rb.y + 12);
     ok('no meio só o segundo texto aparece', (await F(p).locator('[data-motion]').evaluateAll((l) => l.map((e) => Math.round(getComputedStyle(e).opacity)).join())) === '0,1,0');
+    ok('controle flutuante acompanha a agulha', Math.abs(+(await p.locator('#tools input[type=range]').inputValue()) - 50) < 2);
     await p.screenshot({ path: `${shots}/linha-cena.png` });
   });
   test('efeitos', async (p) => {
     await openSite(p, { 'index.html': PAGE }); const fx = (n) => p.locator('.fx button', { hasText: n }).click();
-    await F(p).locator('p').click(); await p.click('#right >> text=Animação'); await fx('Contar número'); await p.waitForTimeout(200);
-    await F(p).locator('h1').click({ position: { x: 390, y: 10 } }); await fx('Inclinar com o mouse'); await p.waitForTimeout(200);
+    await F(p).locator('h1').click(); await p.click('#right >> text=Animação'); await fx('Inclinar com o mouse'); await p.waitForTimeout(200);
+    await F(p).locator('p').click(); await fx('Contar número'); await p.waitForTimeout(200);
     await p.keyboard.press('Control+s'); await p.waitForTimeout(500); const html = await read(p, 'index.html'); await p.screenshot({ path: `${shots}/fx.png` }); ok('gravou os efeitos e o motor', html.includes('contar') && html.includes('inclinar') && html.includes('pastaviva/motor.js'), html);
     await p.click('text=Visualizar'); await V(p).locator('p').waitFor(); await p.waitForTimeout(500); const mid = await V(p).locator('p').innerText(); await p.waitForTimeout(1900);
     ok('número conta e termina igual', mid !== 'Eram 1.250 pessoas' && (await V(p).locator('p').innerText()) === 'Eram 1.250 pessoas', mid);

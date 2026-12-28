@@ -64,6 +64,7 @@ function seek(v) {
 }
 function moveNeedle() {
   const d = L.dock; if (!d) return; const n = $('.needle', d); if (n) n.style.left = `${(now() / total()) * 100}%`;
+  const slider = $('#tools .pinrow input'); if (slider && L.mode === 'scroll' && document.activeElement !== slider) slider.value = now();
   const o = $('.at', d); if (o) o.textContent = L.mode === 'scroll' ? `${Math.round(now())}%` : `${Math.round(now())} ms`;
   if (!d.contains(document.activeElement) || document.activeElement.type !== 'text') fillFields();
 }
@@ -147,7 +148,7 @@ function follow() {
 }
 
 /* ---------- encaixe no editor ---------- */
-ext.bar.push(() => { if (!L.dock) { L.dock = h('section', { id: 'linha', 'aria-label': 'Linha do tempo', hidden: true }); $('#app').append(L.dock); } return !S.view && h('button', { type: 'button', 'aria-pressed': String(L.open), title: 'Linha do tempo (T)', onclick: toggle, className: 'abre-linha' }, icon('chart-no-axes-gantt'), h('span', 'Linha do tempo')); });
+ext.bar.push(() => { if (!L.dock) { L.dock = h('section', { id: 'linha', 'aria-label': 'Linha do tempo', hidden: true }); $('#app').append(L.dock); $('#tools').addEventListener('input', () => L.open && moveNeedle()); } return !S.view && h('button', { type: 'button', 'aria-pressed': String(L.open), title: 'Linha do tempo (T)', onclick: toggle, className: 'abre-linha' }, icon('chart-no-axes-gantt'), h('span', 'Linha do tempo')); });
 ext.rendered.push(() => { if (!L.dock) return; if (L.open && S.page) { const before = L.group, mode = L.mode; follow(); if (L.group !== before || L.mode !== mode) poses(); if (L.key && !S.page.doc.contains(L.key.el)) L.key = null; } if (!L.playing) draw(); });
 const inside = (el) => L.open && L.group && el && L.group.contains(el);
 ext.pose.push((el, m) => { if (!inside(el) || !isMine(m)) return null; return L.mode === 'scroll' ? progress() : L.t; });
