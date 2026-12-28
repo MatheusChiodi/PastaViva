@@ -3,7 +3,7 @@ import './modelos.css';
 import { ext } from './registro.js';
 import { S, h, button, iconBtn, toast, guard as protege, dialog, importPage, openPage, start, commitPage, slug, renderAll, change, MOTOR, MOTOR3D } from './main.js';
 import { EXAMPLE } from './blocks.js';
-import { TEMAS, gravarTema, temTema } from './temas.js';
+import { TEMAS, cabe as larguraDe, gravarTema, temTema } from './temas.js';
 import { expandir } from './pacote.js';
 import { Styles } from './styles.js';
 import { Folder } from './fs.js';
@@ -21,11 +21,12 @@ const guard = (fn) => (...a) => protege(fn)(...a);
 
 export const MODELOS = [cartaz, azulejo, sonora, prancha, preamar, vitrola, cracha, cordel,
   { id: 'noite-clara', nome: 'Noite clara', para: 'Passeio, turismo, experiência', html: () => EXAMPLE, capa: '[data-scene]:last-of-type{background:radial-gradient(circle at 74% 50%,#f0e2cb 0,#a48b9c 15%,#232a5c 21%,transparent 21.2%)}' }];
+const htmlDe = (m) => { const t = temaDe(m); return m.html().replaceAll('PROPRIA', t ? larguraDe(t).toFixed(3) : 1); };
 export const temaDe = (m) => m.tema && TEMAS.find((t) => t.nome === m.tema);
 
 /** Página do modelo já com estilos, sem passar pela pasta aberta. */
 function montar(m) {
-  const page = new Page('index.html', m.html()), styles = new Styles(), folder = Folder.fromTexts(m.id, {});
+  const page = new Page('index.html', htmlDe(m)), styles = new Styles(), folder = Folder.fromTexts(m.id, {});
   expandir(page.doc.documentElement, styles); const t = temaDe(m); if (t) { gravarTema(styles, t); page.doc.documentElement.setAttribute('data-tema', ''); }
   return { page, styles, folder };
 }
@@ -65,16 +66,16 @@ export const usarModelo = guard(async (m) => {
   const t = temaDe(m);
   if (!S.folder) {
     const f = Folder.fromTexts(m.id, {}); S.folder = f; S.styles = new Styles(); if (t) gravarTema(S.styles, t);
-    importPage('index.html', m.html()); f.setText(CSS_PATH, S.styles.text()); await start(f); toast(`Modelo ${m.nome} pronto para editar. Clique em qualquer texto.`); return;
+    importPage('index.html', htmlDe(m)); f.setText(CSS_PATH, S.styles.text()); await start(f); toast(`Modelo ${m.nome} pronto para editar. Clique em qualquer texto.`); return;
   }
   let manter = temTema(S.styles);
   if (manter && t) { const r = await dialog('Quais cores e fontes usar?', h('p', `Este site já tem um tema. O modelo ${m.nome} pode seguir esse tema ou trazer o dele para o site inteiro.`), [['Cancelar', null], ['Trocar pelo tema do modelo', 'dele'], ['Manter o tema do site', 'site', 'primary']]); if (!r) return; manter = r === 'site'; }
   const nova = !vazia();
   if (nova) {
     if (t && !manter) gravarTema(S.styles, t);
-    commitPage(); const p = S.folder.unused(slug(m.nome) + '.html'); importPage(p, m.html()); S.dirtyStyles = true; await openPage(p); toast(`Criei a página ${p} com o modelo ${m.nome}`);
+    commitPage(); const p = S.folder.unused(slug(m.nome) + '.html'); importPage(p, htmlDe(m)); S.dirtyStyles = true; await openPage(p); toast(`Criei a página ${p} com o modelo ${m.nome}`);
   } else {
-    await change(() => { if (t && !manter) gravarTema(S.styles, t); const novo = new Page(S.page.path, m.html()); expandir(novo.doc.documentElement, S.styles); if (temTema(S.styles)) novo.doc.documentElement.setAttribute('data-tema', ''); S.dirtyStyles = true; S.page.load(novo.html()); S.sel = null; }, { full: true, panels: false }); await renderAll();
+    await change(() => { if (t && !manter) gravarTema(S.styles, t); const novo = new Page(S.page.path, htmlDe(m)); expandir(novo.doc.documentElement, S.styles); if (temTema(S.styles)) novo.doc.documentElement.setAttribute('data-tema', ''); S.dirtyStyles = true; S.page.load(novo.html()); S.sel = null; }, { full: true, panels: false }); await renderAll();
   }
 });
 export const galeria = () => {

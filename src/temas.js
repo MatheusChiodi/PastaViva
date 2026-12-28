@@ -20,6 +20,10 @@ export function enderecoFontes(nomes, texto) {
   const f = [...new Set(nomes)].filter((n) => FONTES[n]).map((n) => `family=${n.replace(/ /g, '+')}${!texto && FONTES[n][0] ? ':' + FONTES[n][0].replace(/;/g, '%3B') : ''}`);
   return f.length ? `https://fonts.googleapis.com/css2?${f.join('&')}${texto ? '&text=' + encodeURIComponent(texto) : ''}&display=swap` : '';
 }
+// Largura média de uma letra, em em, medida com peso 700.
+const LETRA = { Alegreya: 0.415, 'Alegreya Sans': 0.394, Anybody: 0.555, Archivo: 0.478, 'Asap Condensed': 0.362, Bevan: 0.557, 'Bowlby One': 0.637, 'Bricolage Grotesque': 0.49, 'Big Shoulders': 0.388, 'DM Sans': 0.489, 'Familjen Grotesk': 0.446, Figtree: 0.459, Fraunces: 0.499, Gloock: 0.456, 'Hanken Grotesk': 0.456, Inter: 0.493, 'Lilita One': 0.429, Lora: 0.478, Manrope: 0.481, Montserrat: 0.525, Newsreader: 0.451, Outfit: 0.459, 'Playfair Display': 0.462, Podkova: 0.47, Poppins: 0.516, 'Rethink Sans': 0.449, Rubik: 0.494, Saira: 0.473, 'Schibsted Grotesk': 0.493, Shrikhand: 0.532, Sora: 0.518, 'Space Grotesk': 0.482, Syne: 0.548, Unbounded: 0.627, Vollkorn: 0.473, 'Work Sans': 0.496, 'Young Serif': 0.501 };
+/** Quanto encolher ou crescer um título grande para ele ocupar a mesma largura em qualquer fonte. */
+export const cabe = (t) => Math.min(1.15, 0.47 / Math.max(0.3, (LETRA[t.titulo] || 0.49) * (1 + (t.largura / 100 - 1) * 0.85) * (t.caixa === 'uppercase' ? 1.18 : 1) + t.aperto));
 export const SOMBRAS = { nenhuma: ['Sem sombra', 'none'], leve: ['Leve', '0 10px 30px color-mix(in oklab, var(--tema-texto) 14%, transparent)'], alta: ['Alta', '0 30px 70px color-mix(in oklab, var(--tema-texto) 28%, transparent)'], dura: ['Dura, de carimbo', '7px 7px 0 var(--tema-texto)'] };
 
 const T = (nome, cores, titulo, texto, r = {}) => {
@@ -51,7 +55,7 @@ export function cssDoTema(t) {
   const alto = (p) => t.base * t.razao ** p, baixo = (p) => t.base * (1 + (t.razao - 1) * 0.62) ** p, tam = (p) => fluida(baixo(p), alto(p));
   const v = {
     nome: JSON.stringify(t.nome.replace(/[{};"\\]/g, '')), 'fonte-titulo': familia(t.titulo), 'fonte-texto': familia(t.texto), peso: t.peso, largura: t.largura + '%', aperto: t.aperto + 'em', entrelinha: t.entrelinha, caixa: t.caixa,
-    base: t.base, razao: t.razao, ar: t.ar, escuro: t.escuro ? 1 : 0, corpo: `${t.base}px`, t1: tam(5), t2: tam(3), t3: tam(1.2),
+    base: t.base, razao: t.razao, ar: t.ar, escuro: t.escuro ? 1 : 0, cabe: n(cabe(t), 3), corpo: `${t.base}px`, t1: tam(5), t2: tam(3), t3: tam(1.2),
     secao: fluida(60 * t.ar, 112 * t.ar), lado: fluida(20, 44), vao: fluida(16 * t.ar, 28 * t.ar), raio: t.raio + 'px', botao: t.botao + 'px', borda: t.borda + 'px', sombra: SOMBRAS[t.sombra]?.[1] || 'none',
   };
   const fontes = enderecoFontes([t.titulo, t.texto]);

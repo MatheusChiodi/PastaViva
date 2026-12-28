@@ -9,6 +9,8 @@ const abre = (t) => separa(t).map((x) => {
   if (k === 'pad' || k === 'mar') return lados(k === 'pad' ? 'padding' : 'margin', v);
   if (k === 'cheio') return 'position:absolute;top:0px;right:0px;bottom:0px;left:0px';
   if (k === 'traco') return `border-width:${partes(v)[0]};border-style:solid;border-color:${partes(v)[1]}`;
+  // Títulos com medida própria acompanham a largura da fonte do tema. PROPRIA vira a medida do tema do modelo.
+  if (k === 'fs' && v.startsWith('clamp(')) return `font-size:calc(${v} * var(--tema-cabe, 1) / PROPRIA)`;
   return `${CURTO[k] || k}:${v}`;
 }).join(';').replace(/\$([a-z][a-z0-9-]*)/g, 'var(--tema-$1)');
 /** Texto do modelo: abre os atalhos dentro de s, t, m e h, e $cor em fill e stroke. */

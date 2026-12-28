@@ -39,6 +39,9 @@ export default ({ test, ok, openSite, F, css, read, block, setRow, row }) => {
   test('modelos', async (p) => {
     await p.locator('.folha').first().waitFor(); ok('nove modelos na tela inicial', (await p.locator('.folha').count()) === 9);
     await p.locator('.folha').first().click({ position: { x: 120, y: 22 } }); await p.locator('.previa').getByText('Usar este modelo').click(); await p.waitForSelector('.ready #bar select'); await p.waitForTimeout(600);
+    await p.click('#left >> role=tab[name="Tema"]'); await p.click('[title="Usar o tema Sonora"]'); await p.waitForTimeout(500); ok('título cabe em fonte larga', await F(p).locator('h1').evaluate((e) => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right < innerWidth * 0.6));
+    await p.click('button.juntar'); await p.waitForTimeout(1500); ok('três telas usam o tema trocado', await p.evaluate(() => [...document.querySelectorAll('#stage iframe')].filter((f) => f.contentDocument?.querySelector('h1')).map((f) => f.contentWindow.getComputedStyle(f.contentDocument.body).backgroundColor).every((c, i, l) => l.length >= 3 && c === 'rgb(243, 166, 255)')));
+    await p.click('button.juntar'); await p.waitForTimeout(300); await p.click('#left >> role=tab[name="Tema"]'); await p.click('[title="Usar o tema Cartaz"]'); await p.waitForTimeout(300); await p.click('#left >> role=tab[name="Adicionar"]');
     ok('modelo aberto para editar', (await F(p).locator('h1').innerText()).startsWith('Tomate'));
     await F(p).locator('h1').click(); await setRow(p, 'Texto', 'Tamanho', '61'); ok('modelo é editável', (await css(F(p).locator('h1'), 'font-size')) === '61px');
     await p.evaluate(async () => { const r = await navigator.storage.getDirectory(), d = await r.getDirectoryHandle('nova', { create: true }); window.nova = d; window.showDirectoryPicker = async () => d; });
