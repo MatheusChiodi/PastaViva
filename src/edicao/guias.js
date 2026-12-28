@@ -74,7 +74,7 @@ const stopMeasure = () => { if (measuring) { measuring = false; clear(); } };
 ext.wire.push((d) => {
   clear();
   d.addEventListener('mousedown', (e) => {
-    if (e.button || S.editing || S.view) return;
+    if (e.button || S.editing || S.view || S.rec) return;
     // Sem isto o navegador arrastaria a imagem ou selecionaria o texto. O foco vem para a página à mão.
     e.preventDefault(); if (document.activeElement !== frame) document.activeElement?.blur?.(); d.defaultView.focus();
     const el = free(source(e.target)), own = selection().length === 1 && S.sel?.contains(el) ? S.sel : el;
