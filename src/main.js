@@ -536,7 +536,7 @@ function syncBar() {
       iconBtn('Baixar ZIP do site', 'download', download),
       ...ext.bar.map((f) => f()),
       button(S.view ? 'Voltar a editar' : 'Visualizar', S.view ? 'pencil' : 'play', toggleView),
-      button(S.folder.handle ? 'Salvar' : canPick ? 'Salvar em uma pasta' : 'Salvar ZIP', 'save', save, '.primary', { disabled: !dirty, title: 'Ctrl+S' })));
+      button(S.folder.handle ? 'Salvar' : canPick ? 'Salvar em pasta' : 'Salvar ZIP', 'save', save, '.primary', { disabled: !dirty, title: 'Ctrl+S' })));
   document.title = `${dirty ? '● ' : ''}${S.folder.name} no PastaViva`;
 }
 function renderPanels() { renderLeft(); renderRight(); renderTools(); ext.rendered.forEach((f) => f()); }

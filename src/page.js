@@ -29,7 +29,7 @@ export class Page {
     if (!head.querySelector('meta[charset]')) { const m = doc.createElement('meta'); m.setAttribute('charset', 'utf-8'); head.prepend('\n', m); }
     for (const n of head.querySelectorAll('link[href],script[src]')) if (OLD.includes(resolve(path, n.getAttribute('href') || n.getAttribute('src')))) n.remove();
     for (const n of doc.querySelectorAll('script[type="text/bancada-cena"]')) n.type = 'text/pastaviva-cena';
-    const scene = doc.querySelector('[data-scene]'), motion = scene || doc.querySelector('[data-motion],[data-pin]');
+    const scene = doc.querySelector('[data-scene]'), motion = scene || doc.querySelector('[data-motion],[data-pin],[data-fx]');
     const want = (file, on, make) => {
       const found = [...head.querySelectorAll('link[href],script[src]')].filter((n) => resolve(path, n.getAttribute('href') || n.getAttribute('src')) === file);
       if (on && !found.length) head.append(make(relative(path, file)), '\n'); else if (!on) found.forEach((n) => n.remove());

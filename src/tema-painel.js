@@ -68,7 +68,7 @@ function fonteNoEditor(nome, texto) {
   document.head.append(h('link', { rel: 'stylesheet', href: url }));
 }
 function cartao(t, atual, apagar) {
-  const c = t.cores; fonteNoEditor(t.titulo, t.nome);
+  const c = t.cores; fonteNoEditor(t.titulo, t.caixa === 'uppercase' ? t.nome.toUpperCase() : t.nome);
   const b = h('button.tema', { type: 'button', title: `Usar o tema ${t.nome}`, 'aria-pressed': String(atual?.nome === t.nome), onclick: async () => { await usarTema(structuredClone(t)); renderLeft(); }, style: `background:${c.fundo};color:${c.texto};border-radius:${Math.min(14, t.raio)}px;--w:${t.borda}px;--c:${c.linha}` },
     h('span.tema-nome', { style: `font-family:${familia(t.titulo)};font-weight:${t.peso};font-stretch:${t.largura}%;text-transform:${t.caixa}` }, t.nome),
     h('span.tema-tiras', [c.superficie, c.destaque, c.segunda, c.texto].map((x) => h('i', { style: `background:${x}` }))));

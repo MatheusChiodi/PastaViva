@@ -1,5 +1,5 @@
 .temas{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.tema{display:grid;gap:10px;height:76px;padding:11px;justify-items:start;align-content:space-between;text-align:left;border:0;box-shadow:inset 0 0 0 var(--w,0) var(--c)}
+.tema{display:grid;grid-template-columns:100%;gap:10px;height:76px;padding:11px;justify-items:start;align-content:space-between;text-align:left;border:0;box-shadow:inset 0 0 0 var(--w,0) var(--c)}
 .tema:hover:not(:disabled){transform:translateY(-2px)}.tema[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}
 .tema-nome{font-size:19px;line-height:1;white-space:nowrap;max-width:100%;overflow:hidden;padding-bottom:3px}
 .tema-tiras{display:flex;width:100%;height:9px}.tema-tiras i{flex:1}

@@ -38,18 +38,18 @@ export default ({ test, ok, openSite, F, css, read, block, setRow, row }) => {
   });
   test('modelos', async (p) => {
     await p.locator('.folha').first().waitFor(); ok('nove modelos na tela inicial', (await p.locator('.folha').count()) === 9);
-    await p.locator('.folha').first().click({ force: true }); await p.locator('.previa').getByText('Usar este modelo').click(); await p.waitForSelector('.ready #bar select'); await p.waitForTimeout(600);
+    await p.locator('.folha').first().click({ position: { x: 120, y: 22 } }); await p.locator('.previa').getByText('Usar este modelo').click(); await p.waitForSelector('.ready #bar select'); await p.waitForTimeout(600);
     ok('modelo aberto para editar', (await F(p).locator('h1').innerText()).startsWith('Tomate'));
     await F(p).locator('h1').click(); await setRow(p, 'Texto', 'Tamanho', '61'); ok('modelo é editável', (await css(F(p).locator('h1'), 'font-size')) === '61px');
     await p.evaluate(async () => { const r = await navigator.storage.getDirectory(), d = await r.getDirectoryHandle('nova', { create: true }); window.nova = d; window.showDirectoryPicker = async () => d; });
-    await p.click('text=Salvar em uma pasta'); await p.waitForTimeout(700);
+    await p.click('text=Salvar em pasta'); await p.waitForTimeout(700);
     ok('grava em uma pasta nova', await p.evaluate(async () => (await (await (await nova.getFileHandle('index.html')).getFile()).text()).includes('Mercadinho')));
     await p.click('#left >> text=Página nova com um modelo'); await p.locator('.cartao', { hasText: 'Cordel' }).click(); await p.locator('.previa').getByText('Usar este modelo').click(); await p.click('text=Manter o tema do site'); await p.waitForTimeout(700);
     ok('modelo segue o tema do site', (await css(F(p).locator('body'), 'background-color')) === 'rgb(255, 212, 0)' && (await p.locator('#bar select').inputValue()) === 'cordel.html');
   });
   test('todos os modelos abrem', async (p) => {
     for (const n of ['Azulejo', 'Prancha', 'Preamar', 'Vitrola', 'Crachá', 'Cordel']) {
-      await p.locator('.folha', { hasText: n }).click({ force: true }); await p.waitForFunction(() => document.querySelector('.previa iframe')?.srcdoc?.length > 1000); const f = p.frameLocator('.previa iframe'); await f.locator('h1').waitFor(); await p.waitForTimeout(500);
+      await p.locator('.folha', { hasText: n }).click({ position: { x: 120, y: 22 } }); await p.waitForFunction(() => document.querySelector('.previa iframe')?.srcdoc?.length > 1000); const f = p.frameLocator('.previa iframe'); await f.locator('h1').waitFor(); await p.waitForTimeout(500);
       const r = await f.locator('html').evaluate((e) => ({ sobra: e.scrollWidth - innerWidth, solto: /\$[a-z]|undefined|NaN/.test(e.querySelector('body').innerHTML + [...e.ownerDocument.querySelectorAll('style')].map((s) => s.textContent).join('')) }));
       ok(`${n} sem rolagem de lado e sem marca solta`, r.sobra <= 0 && !r.solto, JSON.stringify(r)); await p.locator('.previa [title=Fechar]').click();
     }
