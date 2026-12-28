@@ -1,2 +1,3 @@
 // Um import por funcionalidade.
-export {};
+import './linha.js';
+import './efeitos.js';
