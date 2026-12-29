@@ -12,6 +12,7 @@ export const EFFECTS = {
   embaralhar: ['Embaralhar letras', 'shuffle', 'As letras se decifram ao aparecer e ao passar o mouse.', text, 'Duração (ms)', 1100],
   contar: ['Contar número', 'calculator', 'O número sobe do zero quando aparece.', (el) => text(el) && /\d/.test(el.textContent), 'Duração (ms)', 1600],
   letreiro: ['Letreiro', 'move-horizontal', 'O conteúdo corre sem parar e acelera com a rolagem.', (el) => el.childNodes.length > 0, 'Velocidade (px por segundo)', 80],
+  montar: ['Montar em 3D', 'layers-3', 'As peças de dentro chegam em folhas no espaço e se encaixam com a rolagem.', (el) => el.children.length > 0 && !canType(el), 'Distância entre as folhas (px)', 160],
   empilhar: ['Empilhar itens', 'layers', 'Cada item de dentro para no topo e o próximo cobre.', (el) => el.children.length > 1],
   fundo: ['Trocar o fundo da página', 'paint-bucket', 'A cor da página muda enquanto esta parte está no centro.', (el) => ['section', 'div', 'header', 'footer', 'article'].includes(el.localName), null, null, true, '#ffd24a'],
   desenhar: ['Desenhar traços', 'pen-line', 'As linhas do desenho aparecem com a rolagem.', (el) => el.localName === 'svg' || !!el.querySelector('svg')],

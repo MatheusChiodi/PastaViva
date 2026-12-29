@@ -1,4 +1,4 @@
 #bar button{white-space:nowrap}#bar .group.end>*{flex:none}
 #bar.solta{display:flex}#bar.solta .group.end{margin-left:auto;flex:none}#bar.solta .devices{flex:none}#bar.solta .group:not(.end){flex:0 1 auto}
-#bar.curta .group.end>button:has(.i):not(.primary):not(.ib){font-size:0;gap:0;padding:0 7px}#bar.curta .conta{margin-left:5px}
+#bar.curta .group.end>button[aria-pressed]:has(.i),#bar.minima .group.end>button:has(.i):not(.primary):not(.ib){font-size:0;gap:0;padding:0 7px}#bar.curta .conta{margin-left:5px}
 #bar.minima{gap:8px}#bar.minima .brand,#bar.minima .devices button span:not(.i){display:none}#bar.minima .group.end{gap:3px}#bar.minima .folder{max-width:90px}#bar.minima .group select{max-width:110px}

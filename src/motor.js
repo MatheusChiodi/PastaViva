@@ -241,6 +241,20 @@
         const body = doc.body; keep(body, 'background-color', 'transition'); body.style.transition = 'background-color .7s';
         tick.push(() => { const r = (el.closest('.pastaviva-pin') || el).getBoundingClientRect(), mid = win.innerHeight / 2, on = r.top <= mid && r.bottom > mid; if (on) { body.style.backgroundColor = f.color || '#ffffff'; body.__fundo = el; } else if (body.__fundo === el) { body.style.backgroundColor = ''; body.__fundo = null; } });
       },
+      // As peças da seção chegam em folhas inclinadas e assentam com a rolagem. Todas giram em torno do mesmo ponto, por isso parecem um objeto só.
+      montar(el, f) {
+        const pecas = [], cheio = (cs) => (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent') || cs.backgroundImage !== 'none' || parseFloat(cs.borderTopWidth) > 0;
+        const anda = (x) => { for (const c of x.children) { const cs = win.getComputedStyle(c); if (cs.display === 'none' || /^(script|style|br)$/i.test(c.tagName)) continue; if (!c.children.length || cheio(cs) || c.hasAttribute('data-scene') || [...c.childNodes].some((t) => t.nodeType === 3 && t.data.trim())) pecas.push(c); else anda(c); } };
+        anda(el); if (!pecas.length) return; keep(el, 'overflow'); el.style.overflow = 'clip'; el.style.overflowY = 'visible';
+        const vao = n(f.amount, 160), base = pecas.map((c) => { keep(c, 'transform', 'transform-origin', 'will-change', 'display'); const cs = win.getComputedStyle(c); if (cs.display === 'inline') c.style.display = 'inline-block'; c.style.willChange = 'transform'; return cs.transform === 'none' ? '' : cs.transform; });
+        const medir = () => { const s = el.getBoundingClientRect(); pecas.forEach((c, i) => { c.style.transform = base[i]; const r = c.getBoundingClientRect(); c.style.transformOrigin = `${s.left + s.width / 2 - r.left}px ${s.top + s.height / 2 - r.top}px`; }); cur = null; };
+        let cur = null; medir(); listen(win, { resize: medir, load: medir });
+        tick.push(() => {
+          const alvo = 1 - clamp(progress(el, 'entrada')), passo = cur == null ? alvo : cur + (alvo - cur) * 0.12, novo = Math.abs(alvo - passo) < 0.002 ? alvo : passo; if (cur != null && Math.abs(novo - cur) < 0.0002) return; cur = novo; const k = cur < 0.001 ? 0 : cur;
+          pecas.forEach((c, i) => { c.style.transform = k ? `perspective(1800px) rotateX(${52 * k}deg) rotateZ(${-30 * k}deg) translateZ(${(i + 1) * vao * k}px) ${base[i]}` : base[i]; });
+          return Math.abs(alvo - cur) > 0.0002;
+        });
+      },
       empilhar(el) {
         const cards = [...el.children]; cards.forEach((c, i) => { keep(c, 'position', 'top', 'scale', 'transform-origin'); c.style.position = 'sticky'; c.style.top = `calc(12vh + ${i * 18}px)`; c.style.transformOrigin = 'top center'; });
         tick.push(() => cards.forEach((c, i) => { const next = cards[i + 1]; if (!next) return; const a = next.getBoundingClientRect().top, b = c.getBoundingClientRect(); c.style.scale = 1 - 0.06 * clamp(1 - (a - b.top) / Math.max(1, b.height)); }));

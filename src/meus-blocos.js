@@ -1,6 +1,6 @@
 // Blocos guardados pela pessoa, que servem em qualquer site, e blocos iguais em todas as páginas.
 import { ext } from './registro.js';
-import { S, h, button, iconBtn, toast, guard as protege, prompt, confirmBox, change, addBlock, beginDrag, endDrag, renderLeft, renderPanels, nameOf, pagesList, freshIds, syncBar, finishText } from './main.js';
+import { S, h, button, iconBtn, toast, guard as protege, prompt, confirmBox, change, addBlock, beginDrag, endDrag, renderLeft, renderPanels, nameOf, pagesList, freshIds, syncBar, finishText, frame } from './main.js';
 import { guardar, buscar, resolve, relative, IMAGE, VIDEO, MODEL, FONT, dirname } from './fs.js';
 import { Page, CSS_PATH } from './page.js';
 import { Styles } from './styles.js';
@@ -45,6 +45,8 @@ async function abrir(b) {
   enderecos(caixa, S.page.path, (u, de) => { const m = u.match(/^pv-arquivo:(\d+)$/); return m ? relative(de, onde[+m[1]]) : null; });
   return caixa.innerHTML;
 }
+/** Letra e cores do site aberto, para a miniatura parecer parte dele. */
+function corpoDaPagina() { const c = frame.contentWindow.getComputedStyle(frame.contentDocument.body), f = c.backgroundColor === 'rgba(0, 0, 0, 0)' ? '#fff' : c.backgroundColor; return `html,body{font-family:${c.fontFamily};color:${c.color};background:${f}}`; }
 function mini(b) {
   const f = h('iframe', { sandbox: 'allow-same-origin', tabIndex: -1, 'aria-hidden': 'true', title: '' }), caixa = h('span.mini', f), urls = [];
   const olho = new IntersectionObserver((l) => {
@@ -52,12 +54,12 @@ function mini(b) {
     const d = document.implementation.createHTMLDocument(''), st = new Styles(), t = lerTema(S.styles); d.body.innerHTML = b.html; d.querySelectorAll('script').forEach((x) => x.remove());
     enderecos(d.body, 'index.html', (u) => { const m = u.match(/^pv-arquivo:(\d+)$/); return m ? (urls[m[1]] ||= URL.createObjectURL(b.itens[+m[1]].blob)) : null; });
     expandir(d.body, st); if (t) gravarTema(st, t);
-    const s = d.createElement('style'); s.textContent = st.text() + 'body{margin:0;padding:16px;overflow:hidden}[data-scene]{background:#8fa8a0}'; d.head.append(s);
+    const s = d.createElement('style'); s.textContent = st.text() + corpoDaPagina() + 'body{margin:0;padding:16px;overflow:hidden}[data-scene]{background:#8fa8a0}[data-pin]>[data-motion]~[data-motion]{opacity:0}img[src=""]{min-height:300px;background:repeating-linear-gradient(135deg,#c9d6d1 0 14px,#dbe5e1 14px 28px)}'; d.head.append(s);
     f.onload = () => { const n = f.contentDocument.body.firstElementChild; if (!n) return; const w = 1100, alto = Math.max(60, n.getBoundingClientRect().height + 32), k = Math.max(caixa.clientWidth / w, Math.min(0.5, caixa.clientHeight / alto)); f.style.cssText = `width:${caixa.clientWidth / k}px;height:${caixa.clientHeight / k}px;transform:scale(${k})`; setTimeout(() => urls.forEach((u) => URL.revokeObjectURL(u)), 4000); };
     f.style.cssText = 'width:1100px;height:400px;transform:scale(.11)'; f.srcdoc = '<!DOCTYPE html>' + d.documentElement.outerHTML;
   }); olho.observe(caixa); return caixa;
 }
-const minis = new Map(), miniDe = (b) => { const k = b.id + (temTema(S.styles) ? JSON.stringify(lerTema(S.styles)) : ''); if (minis.get(b.id)?.k !== k) minis.set(b.id, { k, no: mini(b) }); return minis.get(b.id).no; };
+const minis = new Map(); export const miniDe = (b) => { const k = b.id + (temTema(S.styles) ? JSON.stringify(lerTema(S.styles)) : ''); if (minis.get(b.id)?.k !== k) minis.set(b.id, { k, no: mini(b) }); return minis.get(b.id).no; };
 
 /* ---------- levar para outro computador ---------- */
 const emTexto = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob); });

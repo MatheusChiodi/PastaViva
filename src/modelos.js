@@ -83,5 +83,5 @@ export const galeria = () => {
     h('div.grade', MODELOS.map((m) => { const mini = miniatura(m); return comPasseio(h('button.cartao', { type: 'button', onclick: () => { d.close(); verModelo(m); } }, mini, h('strong', m.nome), h('span', m.para)), mini); })));
   document.body.append(d); d.showModal();
 };
-ext.add.push(() => h(vazia() ? 'div.comece' : 'div.comece.leve', vazia() && h('p', 'A página está vazia. Escolha um modelo inteiro ou monte com os blocos abaixo.'), button(vazia() ? 'Escolher um modelo' : 'Página nova com um modelo', 'layout-template', galeria, vazia() ? '.primary' : '')));
+ext.inicioAdd.push(() => h(vazia() ? 'div.comece' : 'div.comece.leve', vazia() && h('p', 'A página está vazia. Escolha um modelo inteiro ou monte com os blocos abaixo.'), button(vazia() ? 'Escolher um modelo' : 'Página nova com um modelo', 'layout-template', galeria, vazia() ? '.primary' : '')));
 ext.commands.push({ name: 'Usar um modelo de site', icon: 'layout-template', when: () => !!S.page, run: galeria });

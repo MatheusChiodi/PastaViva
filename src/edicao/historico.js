@@ -131,5 +131,5 @@ async function keepNow(nome) {
 }
 export const saveMark = guard(async () => { const n = await prompt('Guardar versão', 'Nome desta versão', '', 'Guardar'); if (!n) return false; await keepNow(n); syncBar(); toast(`Versão "${n}" guardada no Histórico`); return true; });
 
-ext.bar.push(() => iconBtn('Histórico (Ctrl+H)', 'history', () => openHistory()));
+ext.rail.push(() => iconBtn('Histórico (Ctrl+H)', 'history', () => openHistory()));
 ext.keys.push((e) => { if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'h') return false; e.preventDefault(); openHistory(); return true; });

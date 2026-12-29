@@ -16,7 +16,7 @@ const test = (name, fn, { pesado } = {}) => { if (!only || name.includes(only)) 
 async function run([name, fn]) {
   const page = await browser.newPage({ viewport: { width: 1500, height: 900 } }), errs = []; page.setDefaultTimeout(8000);
   page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/ERR_|Failed to load|Blocked script execution|Content Security Policy/.test(m.text())) errs.push(m.text()); });
-  say('#', name);
+  say('#', name); if (name !== 'abertura') await page.addInitScript(() => { window.__semAbertura = true; });
   try { await page.goto(url); await fn(page); } catch (e) { ok(name, false, e.message.slice(0, 600)); await page.screenshot({ path: `${shots}/erro-${name}.png` }).catch(() => {}); }
   ok('sem erros no console', !errs.length, errs.join(' | ').slice(0, 800)); await page.close();
 }

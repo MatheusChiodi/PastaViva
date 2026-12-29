@@ -5,6 +5,7 @@ import { Page, OLD_CSS, CSS_PATH, MOTOR_PATH, MOTOR3D_PATH, LETRAS_PATH, letras,
 import { GROUPS, BLANK, EXAMPLE, PRESETS, SCROLL_PRESETS, SCENES } from './blocks.js';
 import { ext } from './registro.js';
 import { PAPEIS, lerTema, temTema, separarFontes } from './temas.js';
+import { galeria } from './movimentos.js';
 import './modulos.js';
 import { Versions, writeAll, adopt } from './edicao/versoes.js';
 import icons from 'virtual:icons';
@@ -220,6 +221,8 @@ async function renderFrame() {
   const mine = ++token, y = frame.contentWindow?.scrollY || 0;
   const html = await editHtml(S.page, S.folder, S.styles);
   if (mine !== token) return;
+  // Quando o documento antigo morre, leva junto o desenho das cenas 3D que ainda estão nele.
+  for (const { scene } of scenes.values()) if (scene.canvas) document.adoptNode(scene.canvas);
   await new Promise((ok) => { frame.addEventListener('load', ok, { once: true }); frame.srcdoc = html; });
   wire(fdoc()); frame.contentWindow.scrollTo(0, y); mountScenes(); poses(); ext.frame.forEach((f) => f.loaded?.(html));
 }
@@ -575,7 +578,6 @@ function syncBar() {
     h('div.devices', { role: 'group', 'aria-label': 'Aparelho' }, Object.entries(DEVICES).map(([k, [n, ic, w]]) => h('button.' + k, { type: 'button', 'aria-pressed': String(S.device === k), title: `${n}: ${w} px`, onclick: () => setWidth(w) }, icon(ic), h('span', n)))),
     h('div.group.end',
       !S.view && iconBtn('Desfazer (Ctrl+Z)', 'undo-2', undo, { disabled: !S.undo.length }), !S.view && iconBtn('Refazer (Ctrl+Y)', 'redo-2', redo, { disabled: !S.redo.length }),
-      iconBtn('Baixar ZIP do site', 'download', download),
       ...ext.bar.map((f) => f()),
       button(S.view ? 'Voltar a editar' : 'Visualizar', S.view ? 'pencil' : 'play', toggleView),
       button(S.folder.handle ? 'Salvar' : canPick ? 'Salvar em pasta' : 'Salvar ZIP', 'save', save, '.primary', { disabled: !dirty, title: 'Ctrl+S' })));
@@ -587,15 +589,31 @@ const renderLeftIf = (t) => S.left === t && renderLeft();
 const tabs = (cur, list, go) => h('div.tabs', { role: 'tablist' }, list.map(([k, n]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(cur === k), onclick: () => go(k) }, n)));
 function keepScroll(panel, ...kids) { const y = panel.lastElementChild?.scrollTop || 0; panel.replaceChildren(...kids); panel.lastElementChild.scrollTop = y; }
 
+const TRILHO = { add: 'circle-plus', layers: 'layers', tema: 'palette', files: 'folder-open' };
 function renderLeft() {
   if (!S.page) return;
+  if (S.left === 'add' && $('#left').dataset.tab === 'add' && blocosUi?.topo.isConnected && blocosUi.key === chaveBlocos() && $('#left').dataset.some === String(document.body.classList.contains('recolhida'))) return blocosUi.nova();
   const list = [{ id: 'add', label: 'Adicionar', order: 1, render: addPanel }, ...ext.left].sort((a, b) => a.order - b.order);
   const body = (list.find((t) => t.id === S.left) || list[0]).render();
-  const p = $('#left'), same = p.dataset.tab === S.left; p.dataset.tab = S.left;
+  const p = $('#left'), same = p.dataset.tab === S.left; p.dataset.tab = S.left; p.dataset.some = document.body.classList.contains('recolhida');
   if (!same) p.replaceChildren();
-  keepScroll(p, tabs(S.left, list.map((t) => [t.id, t.label]), (k) => { S.left = k; renderLeft(); }), h('div.scroll', body));
+  const vai = (k) => { document.body.classList.remove('recolhida'); S.left = k; renderLeft(); }, some = document.body.classList.contains('recolhida');
+  keepScroll(p, h('div.margem', h('div.abas', { role: 'tablist', 'aria-orientation': 'vertical' }, list.map((t) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(S.left === t.id), 'aria-label': t.label, onclick: () => vai(t.id) }, icon(t.icon || TRILHO[t.id] || 'shapes'), h('span', t.label)))), h('div.pe', ext.rail.map((f) => f()), iconBtn('Baixar ZIP do site', 'download', download), iconBtn(some ? 'Mostrar o painel' : 'Esconder o painel', some ? 'panel-left-open' : 'panel-left-close', () => { document.body.classList.toggle('recolhida'); renderLeft(); }))), h('div.scroll', body));
 }
-const addPanel = () => [ext.add.map((f) => f()), GROUPS.map(([g, list]) => h('section.blocks', h('h3', g), h('div.grid', list.map((b) => h('button', { type: 'button', draggable: true, title: 'Clique ou arraste para a página', onclick: () => addBlock(b), ondragstart: (e) => beginDrag(e, { block: b }), ondragend: endDrag }, icon(b[1]), h('span', b[0]))))))];
+const achar = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+let blocosUi = null;
+const chaveBlocos = () => { const c = fdoc()?.body && frame.contentWindow.getComputedStyle(fdoc().body); return [JSON.stringify(lerTema(S.styles)), c?.backgroundColor, c?.color, c?.fontFamily].join(); };
+function addPanel() {
+  const tile = (b) => { const mini = ask(ext.preview, b); return h('button', { type: 'button', className: mini ? 'visto' : '', draggable: true, title: 'Clique ou arraste para a página', onclick: () => addBlock(b), ondragstart: (e) => beginDrag(e, { block: b }), ondragend: endDrag }, mini || icon(b[1]), h('span', b[0])); };
+  const grupos = GROUPS.map(([g, list]) => h('section.blocks', h('h3', g), h('div.grid', list.map(tile)))), extras = h('div', ext.add.map((f) => f()));
+  const nada = h('p.hint', { hidden: true }, 'Nenhum bloco com esse nome.');
+  const filtra = () => { const q = achar(S.busca || ''); let n = 0; for (const s of grupos) { let v = 0; for (const b of s.querySelectorAll('.grid button')) { b.hidden = !!q && !achar(s.firstChild.textContent + ' ' + b.lastChild.textContent).includes(q); if (!b.hidden) v++; } s.hidden = !v; n += v; } extras.hidden = !!q; nada.hidden = !!n; };
+  const campo = h('input', { type: 'text', value: S.busca || '', placeholder: 'Buscar bloco', 'aria-label': 'Buscar bloco', oninput: (e) => { S.busca = e.target.value; filtra(); } });
+  const topo = h('div', ext.inicioAdd.map((f) => f()));
+  // As miniaturas são caras de refazer: a cada mudança na página só o topo e o fim da aba são trocados.
+  blocosUi = { key: chaveBlocos(), topo, de: extras, nova() { topo.replaceChildren(...h('div', ext.inicioAdd.map((f) => f())).childNodes); extras.replaceChildren(...h('div', ext.add.map((f) => f())).childNodes); } };
+  filtra(); return [h('div.busca-bloco', icon('search'), campo), topo, grupos, extras, nada];
+}
 let rows = [];
 const syncRows = () => rows.forEach((f) => f());
 function renderRight() {
@@ -642,14 +660,26 @@ function putStyle(el, prop, value) {
 }
 const found = (el, prop) => { const id = el.getAttribute('data-e'); const r = id && S.styles.lookup(styleKey(el, id), bucket(), prop); if (r) return r; const i = el.style?.getPropertyValue(prop); return i ? { value: i, from: 'inline' } : null; };
 const RAW = /^(opacity|z-index|font-weight|line-height|flex-grow|flex-shrink|order)$/;
+const DIZER = { none: 'Nenhum', normal: 'Automático', auto: 'Automático', 'max-content': 'Do conteúdo' };
+const legivel = (c, prop) => (prop === 'background-image' && c === 'none' ? 'Nenhuma' : DIZER[c] || c.replace(/-?\d+\.\d+/g, (n) => +(+n).toFixed(RAW.test(prop) ? 2 : 1)));
+/** Arrastar o nome para os lados muda o número, como em programas de desenho. */
+function esfregar(nome, ctl) {
+  nome.classList.add('esfrega'); nome.title = 'Arraste para os lados para mudar';
+  nome.addEventListener('pointerdown', (e) => {
+    const m = (ctl.value || ctl.placeholder).match(/^(-?[\d.]+)([a-z%]*)$/i) || (/^(Automático|Nenhum)$/.test(ctl.placeholder) && ['', 0, 'px']); if (!m || e.button) return; e.preventDefault(); nome.setPointerCapture(e.pointerId);
+    const x = e.clientX, fino = !m[2]; let foi = false;
+    const move = (v) => { const d = v.clientX - x; if (!foi && Math.abs(d) < 3) return; foi = true; ctl.value = +(+m[1] + (fino ? d * 0.01 : Math.round(d * (v.shiftKey ? 4 : 1)))).toFixed(2) + m[2]; ctl.dispatchEvent(new Event('change')); };
+    nome.addEventListener('pointermove', move); nome.addEventListener('lostpointercapture', () => nome.removeEventListener('pointermove', move), { once: true });
+  });
+}
 function styleRow(el, label, prop, type, opts) {
   const dot = h('button.dot', { type: 'button', onclick: () => { setStyle(el, prop, ''); syncRows(); } });
   const put = (v) => { if (type === 'n' && /^-?[\d.]+$/.test(v) && !RAW.test(prop) && +v !== 0) v += 'px'; setStyle(el, prop, v); syncRows(); };
   let ctl, get, pinta;
-  if (type === 'c') { ctl = colorIn('', put); get = (v, c) => { const [a, t] = ctl.children; a.value = hex(v || c) || '#000000'; if (document.activeElement !== t) t.value = v; t.placeholder = c; }; }
+  if (type === 'c') { ctl = colorIn('', put); get = (v, c) => { const [a, t] = ctl.children, vazio = !v && /^(transparent|rgba\(0, 0, 0, 0\))$/.test(c); a.value = hex(v || c) || '#000000'; a.classList.toggle('vazio', vazio); if (document.activeElement !== t) t.value = v; t.placeholder = vazio ? 'Sem cor' : hex(c) || c; }; }
   else if (type === 's') { ctl = selectIn('', [['', ''], ...opts], put); get = (v, c) => { if (v && ![...ctl.options].some((o) => o.value === v)) ctl.append(h('option', { value: v }, v)); ctl.value = v; ctl.options[0].textContent = opts.find(([k]) => k === c)?.[1] || 'Padrão'; }; }
   else if (type === 'seg') { ctl = h('span.seg-ctl', opts.map(([v, ic, n]) => iconBtn(n, ic, () => put(v), { value: v }))); get = (v, c) => [...ctl.children].forEach((b) => b.setAttribute('aria-pressed', String(b.value === (v || c)))); }
-  else { ctl = textIn('', put, { onkeydown: (e) => { const d = { ArrowUp: 1, ArrowDown: -1 }[e.key], m = (e.target.value || e.target.placeholder).match(/^(-?[\d.]+)([a-z%]*)$/i); if (!d || type !== 'n' || !m) return; e.preventDefault(); const st = RAW.test(prop) && prop !== 'z-index' && prop !== 'font-weight' ? 0.05 : e.shiftKey ? 10 : 1; const v = +(+m[1] + d * st).toFixed(3) + m[2]; e.target.value = v; put(v); } }); get = (v, c) => { if (document.activeElement !== ctl || ctl.value !== v) ctl.value = v; ctl.placeholder = c; }; }
+  else { ctl = textIn('', put, { onkeydown: (e) => { const d = { ArrowUp: 1, ArrowDown: -1 }[e.key], m = (e.target.value || e.target.placeholder).match(/^(-?[\d.]+)([a-z%]*)$/i); if (!d || type !== 'n' || !m) return; e.preventDefault(); const st = RAW.test(prop) && prop !== 'z-index' && prop !== 'font-weight' ? 0.05 : e.shiftKey ? 10 : 1; const v = +(+m[1] + d * st).toFixed(3) + m[2]; e.target.value = v; put(v); } }); get = (v, c) => { if (document.activeElement !== ctl || ctl.value !== v) ctl.value = v; ctl.placeholder = legivel(c, prop); }; }
   const sync = () => {
     const f = found(el, prop), n = shown(el), c = n ? frame.contentWindow.getComputedStyle(n).getPropertyValue(prop) : '';
     const doTema = /^var\(--tema-/.test(f?.value || ''); get(doTema ? '' : f?.value || '', c); if (type === 's' && doTema) ctl.options[0].textContent = 'Do tema'; pinta?.(f?.value || ''); const mine = f && f.from === bucket(); dot.dataset.from = f?.from || ''; dot.disabled = !mine;
@@ -658,7 +688,8 @@ function styleRow(el, label, prop, type, opts) {
   const tema = type === 'c' && lerTema(S.styles), bolas = tema && h('span.cores-tema', { role: 'group', 'aria-label': 'Cores do tema' }, PAPEIS.map(([k, n]) => h('button', { type: 'button', value: k, title: `${n}, do tema`, 'aria-label': `${n}, do tema`, style: `background:${tema.cores[k]}`, onclick: () => put(`var(--tema-${k})`) })));
   if (bolas) pinta = (v) => [...bolas.children].forEach((b) => b.setAttribute('aria-pressed', String(v.startsWith(`var(--tema-${b.value})`) || v.startsWith(`var(--tema-${b.value},`))));
   rows.push(sync); sync();
-  return h('div.srow', dot, h('span', label), ctl, bolas);
+  const nome = h('span', label); if (type === 'n') { esfregar(nome, ctl); ctl.setAttribute('aria-label', label); }
+  return h('div.srow', { 'data-prop': prop }, dot, nome, ctl, bolas);
 }
 const GOOGLE = ['Archivo', 'Bricolage Grotesque', 'DM Sans', 'Fraunces', 'Inter', 'Lora', 'Manrope', 'Montserrat', 'Newsreader', 'Outfit', 'Playfair Display', 'Poppins', 'Rubik', 'Space Grotesk', 'Syne', 'Work Sans'];
 const FONTS = [['system-ui, sans-serif', 'Do sistema'], ['Georgia, serif', 'Georgia'], ['Arial, sans-serif', 'Arial'], ['monospace', 'Monoespaçada'], ...GOOGLE.map((f) => [`'${f}', sans-serif`, f])];
@@ -675,7 +706,7 @@ function fontRow(el) {
 const SIDES = [['top', 'Cima'], ['right', 'Direita'], ['bottom', 'Baixo'], ['left', 'Esquerda']];
 function stylePanel(el) {
   const R = (...a) => styleRow(el, ...a), id = el.getAttribute('data-e');
-  const sec = (name, ...kids) => { const d = h('details', { open: !S.closed.has(name), ontoggle: () => (d.open ? S.closed.delete(name) : S.closed.add(name)) }, h('summary', name), kids); return d; };
+  const sec = (name, ...kids) => { const d = h('details', { open: !S.closed.has(name), ontoggle: () => (d.open ? S.closed.delete(name) : S.closed.add(name)) }, h('summary', name), kids); rows.push(() => { const de = [...d.querySelectorAll('.dot[data-from]')].map((x) => x.dataset.from).filter(Boolean), e = d.firstChild; e.dataset.n = de.length || ''; e.title = de.length ? `${de.length} ${de.length === 1 ? 'ajuste' : 'ajustes'} neste elemento` : ''; }); return d; };
   const align = [['flex-start', 'Início'], ['center', 'Centro'], ['flex-end', 'Fim'], ['stretch', 'Esticar']];
   const bg = async () => { const p = await chooseFile(IMAGE, 'image/*', 'imagem'); if (!p) return; setStyle(el, 'background-image', `url("${relative(CSS_PATH, p)}")`); setStyle(el, 'background-size', 'cover', 'silent'); setStyle(el, 'background-position', 'center', 'silent'); syncRows(); };
   const css = h('textarea.code', { rows: 6, spellcheck: false, placeholder: 'propriedade: valor;', 'aria-label': 'CSS livre', onchange: () => { remind(); const cur = S.styles.rules.get(styleKey(el))?.[bucket()] || {}, next = declarations(css.value); for (const k of Object.keys(cur)) if (!next.some(([n]) => n === k)) setStyle(el, k, '', 'silent'); next.forEach(([k, v]) => setStyle(el, k, v, 'silent')); syncRows(); } });
@@ -683,10 +714,10 @@ function stylePanel(el) {
   const out = [
     h('div.scope', h('span', S.hover ? 'Editando: ao passar o mouse' : `Editando: ${DEVICES[S.device][0]}`), h('small', S.hover ? 'Vale quando o mouse está em cima.' : S.device === 'pc' ? 'Vale para todos, até o tablet ou o celular mudar.' : S.device === 'tablet' ? 'Vale em telas até 1024 px.' : 'Vale em telas até 640 px.'), check('Ao passar o mouse', S.hover, (v) => { S.hover = v; renderRight(); })),
     h('div.vis', h('span', 'Mostrar em'), Object.entries(DEVICES).map(([k, [n]]) => { const own = id && S.styles.get(id, k, 'display'), hid = id ? S.styles.lookup(id, k, 'display')?.value === 'none' : false; return check(n, !hid, (v) => { const [d, hv] = [S.device, S.hover]; remind(); S.hover = false; S.device = k; const base = (v && k !== 'pc' && (S.styles.get(el.getAttribute('data-e'), 'pc', 'display') || 'revert')) || ''; if (k === 'pc' && !v) for (const o of ['tablet', 'celular']) { S.device = o; if (found(el, 'display')?.value !== 'none' && S.styles.get(el.getAttribute('data-e'), o, 'display') == null) setStyle(el, 'display', S.styles.get(el.getAttribute('data-e'), 'pc', 'display') || 'revert', 'silent'); } S.device = k; setStyle(el, 'display', v ? (own === 'none' && S.styles.lookup(id, k === 'celular' ? 'tablet' : 'pc', 'display')?.value !== 'none' ? '' : base) : 'none', 'silent'); S.device = d; S.hover = hv; renderRight(); }); })),
-    sec('Texto', fontRow(el), R('Tamanho', 'font-size', 'n'), R('Peso', 'font-weight', 's', [['300', 'Leve'], ['400', 'Normal'], ['500', 'Médio'], ['600', 'Seminegrito'], ['700', 'Negrito'], ['800', 'Extra']]), R('Cor', 'color', 'c'), R('Altura da linha', 'line-height', 'n'), R('Entre letras', 'letter-spacing', 'n'), R('Alinhar', 'text-align', 'seg', [['left', 'align-left', 'Esquerda'], ['center', 'align-center', 'Centro'], ['right', 'align-right', 'Direita']])),
+    !['img', 'video', 'hr', 'iframe'].includes(el.localName) && !el.hasAttribute('data-scene') && sec('Texto', fontRow(el), R('Tamanho', 'font-size', 'n'), R('Peso', 'font-weight', 's', [['300', 'Leve'], ['400', 'Normal'], ['500', 'Médio'], ['600', 'Seminegrito'], ['700', 'Negrito'], ['800', 'Extra']]), R('Cor', 'color', 'c'), R('Altura da linha', 'line-height', 'n'), R('Entre letras', 'letter-spacing', 'n'), R('Alinhar', 'text-align', 'seg', [['left', 'align-left', 'Esquerda'], ['center', 'align-center', 'Centro'], ['right', 'align-right', 'Direita']])),
     sec('Fundo', R('Cor', 'background-color', 'c'), R('Imagem ou degradê', 'background-image', 't'), button('Escolher imagem', 'image', guard(bg)), R('Ajuste', 'background-size', 's', [['cover', 'Cobrir'], ['contain', 'Caber'], ['auto', 'Original']])),
     sec('Tamanho', R('Largura', 'width', 'n'), R('Largura máxima', 'max-width', 'n'), R('Altura', 'height', 'n'), R('Altura mínima', 'min-height', 'n'), ['img', 'video'].includes(el.localName) && R('Encaixe', 'object-fit', 's', [['cover', 'Cobrir'], ['contain', 'Caber'], ['fill', 'Esticar']]), R('O que sobra', 'overflow', 's', [['visible', 'Aparece'], ['hidden', 'Corta'], ['auto', 'Rola']])),
-    sec('Espaço', h('h4', 'Dentro'), SIDES.map(([s, n]) => R(n, 'padding-' + s, 'n')), h('h4', 'Fora'), SIDES.map(([s, n]) => R(n, 'margin-' + s, 'n'))),
+    sec('Espaço', h('div.modelo-caixa', h('b', 'Fora'), SIDES.map(([s, n]) => R(n, 'margin-' + s, 'n')), h('div', h('b', 'Dentro'), SIDES.map(([s, n]) => R(n, 'padding-' + s, 'n')), h('i', nameOf(el))))),
     sec('Disposição', R('Tipo', 'display', 's', [['block', 'Bloco'], ['flex', 'Em linha (flex)'], ['grid', 'Grade'], ['inline-block', 'Junto ao texto'], ['none', 'Escondido']]), R('Direção', 'flex-direction', 's', [['row', 'Lado a lado'], ['column', 'Um embaixo do outro']]), R('Colunas', 'grid-template-columns', 's', [['1fr', '1'], ['1fr 1fr', '2'], ['repeat(3, 1fr)', '3'], ['repeat(4, 1fr)', '4']]), R('Distância', 'gap', 'n'), R('Distribuir', 'justify-content', 's', [...align.slice(0, 3), ['space-between', 'Separar'], ['space-around', 'Espalhar']]), R('Alinhar itens', 'align-items', 's', align), R('Quebrar linha', 'flex-wrap', 's', [['nowrap', 'Não'], ['wrap', 'Sim']])),
     sec('Borda', R('Cantos', 'border-radius', 'n'), R('Espessura', 'border-width', 'n'), R('Tipo', 'border-style', 's', [['none', 'Sem borda'], ['solid', 'Contínua'], ['dashed', 'Tracejada'], ['dotted', 'Pontilhada']]), R('Cor', 'border-color', 'c')),
     sec('Efeitos', R('Opacidade', 'opacity', 'n'), R('Sombra', 'box-shadow', 's', [['none', 'Sem sombra'], ['0 2px 6px rgba(18,33,29,.18)', 'Perto'], ['0 12px 32px rgba(18,33,29,.22)', 'Média'], ['0 32px 80px rgba(18,33,29,.32)', 'Longe']]), R('Giro', 'rotate', 't'), R('Filtro', 'filter', 't'), R('Transição', 'transition', 's', [['all 0.2s', 'Rápida'], ['all 0.5s', 'Lenta']])),
@@ -752,7 +783,6 @@ const PROPS = [['x', 'X'], ['y', 'Y'], ['s', 'Escala'], ['r', 'Giro'], ['rx', 'G
 function motionPanel(el) {
   const list = window.PastaViva.read(el).filter(Boolean);
   const put = (panels = false) => change(() => { list.length ? el.setAttribute('data-motion', JSON.stringify(list)) : el.removeAttribute('data-motion'); }, { panels });
-  const add = (on) => { const scroll = on === 'scroll'; const p = scroll ? SCROLL_PRESETS.surgir : on === 'hover' ? PRESETS.levantar : PRESETS.subir; list.push({ on, frames: structuredClone(p[1]), ...(scroll ? { range: p[2] } : { dur: on === 'hover' ? 250 : 800, ease: 'suave' }) }); put(true); };
   const cards = list.map((m, i) => {
     const scroll = m.on === 'scroll', lib = scroll ? SCROLL_PRESETS : PRESETS, cur = Object.entries(lib).find(([, p]) => JSON.stringify(p[1]) === JSON.stringify(m.frames))?.[0] || '';
     const N = (label, k, d) => field(label, textIn(m[k] ?? d, (v) => { m[k] = parseFloat(v.replace(',', '.')) || 0; put(); }, { inputMode: 'decimal' }));
@@ -769,7 +799,7 @@ function motionPanel(el) {
         h('div.kgrid', PROPS.map(([k, n]) => h('label', n, textIn(f[k], (v) => { if (v === '') delete f[k]; else f[k] = ['x', 'y', 'bg', 'c'].includes(k) ? v : parseFloat(v.replace(',', '.')) || 0; put(); })))))),
       button('Adicionar quadro', 'plus', () => { const a = m.frames, l = a[a.length - 1], p = a[a.length - 2] || { at: 0 }; a.splice(-1, 0, { ...l, at: Math.round((p.at + l.at) / 2) }); put(true); })));
   });
-  return [list.length ? null : h('p.hint', 'Este elemento ainda não tem animação.'), cards, h('h4', 'Adicionar animação'), h('div.triggers', TRIGGERS.map(([k, n]) => button(n, 'plus', () => add(k))))];
+  return [cards, galeria(el, list)];
 }
 async function testMotion(el, m) { const n = shown(el); if (!n) return; n.scrollIntoView({ block: 'nearest' }); unpose.forEach((f) => f()); unpose = []; await window.PastaViva.play(n, m); poses(); }
 

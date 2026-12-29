@@ -1,10 +1,16 @@
 // Pontos de encaixe do editor. Cada funcionalidade nova vive no próprio arquivo e se registra aqui,
 // sem mexer em main.js. Os arquivos são listados em modulos.js.
 export const ext = {
-  /** Abas da esquerda: { id, label, order, render() => nós } */
+  /** Abas da esquerda: { id, label, icon, order, render() => nós } */
   left: [],
-  /** Partes no começo da aba Adicionar: () => nós */
+  /** Partes no fim da aba Adicionar: () => nós */
   add: [],
+  /** Topo da aba Adicionar: () => nós */
+  inicioAdd: [],
+  /** Miniatura de um bloco: ([nome, ícone, html, tipo]) => nó ou null */
+  preview: [],
+  /** Botões do pé do trilho da esquerda: () => nó */
+  rail: [],
   /** Depois de passar a página aberta para a pasta: () => void */
   commit: [],
   /** Botões da barra de cima: () => nó ou null */
@@ -31,7 +37,7 @@ export const ext = {
   file: [],
   /** Ao abrir uma pasta, antes de ler: async (pasta) => página inicial ou null */
   open: [],
-  /** Logo depois de a pasta abrir: () => void */
+  /** Logo depois de a pasta abrir, antes de a página aparecer: () => void */
   opened: [],
   /** Sempre que algo muda ou é salvo: () => void */
   touched: [],

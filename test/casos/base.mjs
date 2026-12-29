@@ -35,7 +35,7 @@ test('animacao', async (p) => {
   await openSite(p, {}); ok('pasta vazia ganha index.html', (await p.locator('#bar select').inputValue()) === 'index.html');
   for (const b of ['Título', 'Forma 3D', 'Cena presa']) { await block(p, b).click(); await p.waitForTimeout(500); }
   ok('cena 3D na edição', (await F(p).locator('canvas').count()) === 1);
-  await F(p).locator('h2').first().click(); await p.click('#right >> text=Animação'); await p.click('text=Ao aparecer na tela'); await p.waitForTimeout(200);
+  await F(p).locator('h2').first().click(); await p.click('#right >> text=Animação'); await p.locator('.amostra[value=subir]').click(); await p.waitForTimeout(200);
   await p.locator('.motion .field', { hasText: 'Movimento' }).locator('select').selectOption('esquerda'); await p.waitForTimeout(200);
   await p.keyboard.press('Control+s'); await p.waitForTimeout(700);
   const html = await read(p, 'index.html');

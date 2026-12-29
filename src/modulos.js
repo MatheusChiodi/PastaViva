@@ -8,6 +8,8 @@ import './barra.js';
 import './aparelhos.js';
 import './linha.js';
 import './efeitos.js';
+import './desmonte.js';
+import './previas.js';
 import './edicao/index.js';
 import './arte/index.js';
 import './interativo/index.js';
