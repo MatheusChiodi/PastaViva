@@ -6,7 +6,7 @@ Editor visual de sites que abre uma pasta do computador e grava nela. Funciona n
 - `CHROME=/caminho/do/chrome npm test` roda os testes em um navegador real. `ONLY=pasta` roda um só. Os testes ficam em `test/casos/`, um arquivo por funcionalidade.
 - O envio para `main` publica na Vercel. `dist/` não vai para o repositório.
 
-Na pasta do site, o editor cria `pastaviva/`: `estilos.css` (estilos por aparelho), `motor.js` (animações), `motor-3d.js` (three.js), `letras-3d.js` (fontes do texto 3D, só quando há texto), `originais/` (cópia de cada arquivo antes da primeira gravação) e `versoes/` (histórico e lixeira, fora do ZIP e ignorados pelo Git).
+Na pasta do site, o editor cria `pastaviva/`: `estilos.css` (estilos por aparelho), `motor.js` (animações), `motor-3d.js` (three.js), `letras-3d.js` (fontes do texto 3D, só quando há texto), `originais/` (cópia de cada arquivo antes da primeira gravação), `site.json` (nome, endereço, loja, idiomas e redirecionamentos), `idiomas/` (traduções), `loja.js` e `site.js` (loja e visitas, só se usados) e `versoes/` (histórico e lixeira, fora do ZIP e ignorados pelo Git).
 
 Ao salvar, cada arquivo só é trocado depois de copiado para `versoes/`. Apagar e renomear só mexem no disco ao salvar, e o apagado vai para a lixeira. O que ainda não foi salvo fica em um rascunho no navegador.
 
@@ -15,6 +15,7 @@ Ao salvar, cada arquivo só é trocado depois de copiado para `versoes/`. Apagar
 | `src/registro.js`, `src/modulos.js` | Encaixe de funcionalidades novas, uma por arquivo |
 | `src/main.js` | Tela, seleção, painéis, salvar |
 | `src/edicao/` | Busca (Ctrl+K), camadas, seleção múltipla, guias, páginas e imagens, histórico e rascunho |
+| `src/site/` | Botão Publicar: Vercel, Netlify e GitHub Pages, buscadores, idiomas, loja, visitas e cookies. `motor-loja.js` e `motor-site.js` vão junto com o site publicado. As chaves de acesso ficam só no navegador (IndexedDB), nunca na pasta |
 | `src/barra.js` | Recolhe os botões da barra quando falta espaço |
 | `src/aparelhos.js` | PC, tablet e celular juntos na tela e painel de revisão |
 | `src/revisao.js` | Encontra problemas em cada aparelho e testa a correção |
