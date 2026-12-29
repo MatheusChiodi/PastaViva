@@ -14,3 +14,4 @@ import './edicao/index.js';
 import './arte/index.js';
 import './interativo/index.js';
 import './dados/index.js';
+import './site/index.js';

@@ -96,19 +96,20 @@ export class Folder {
     if (e.text == null) {
       const f = e.blob || (await e.handle.getFile());
       if (e.handle) e.mtime = f.lastModified;
-      e.text = await f.text();
+      e.text = await f.text(); if (e.handle && !e.blob) e.disco = e.text;
     }
     return e.text;
   }
   textNow(p) { return this.files.get(p)?.text ?? null; }
+  /** Voltar a ser igual ao que está no disco deixa de contar como mudança. */
   setText(p, text) {
     const e = this.files.get(p) || this.back(p);
     if (e.text === text) return false;
-    this.files.set(p, Object.assign(e, { text, dirty: true })); this.forget(p); return true;
+    this.files.set(p, Object.assign(e, { text, dirty: !(e.handle && e.disco === text) })); this.forget(p); return true;
   }
   /** Tira o arquivo do site. Ele só sai do disco ao salvar, depois de copiado para a lixeira. */
   setAside(p) { const e = this.files.get(p); if (!e) return; if (e.handle) this.gone.set(p, e); this.files.delete(p); this.forget(p); }
-  back(p) { const e = this.gone.get(p); if (!e) return {}; this.gone.delete(p); return { handle: e.handle, mtime: e.mtime }; }
+  back(p) { const e = this.gone.get(p); if (!e) return {}; this.gone.delete(p); return { handle: e.handle, mtime: e.mtime, disco: e.disco }; }
   setBlob(p, blob) { const e = this.files.get(p) || this.back(p); delete e.text; this.files.set(p, Object.assign(e, { blob, dirty: true })); this.forget(p); }
   forget(p) { for (const k of ['b:' + p, 'd:' + p]) { const u = this.urls.get(k); if (u?.startsWith('blob:')) URL.revokeObjectURL(u); this.urls.delete(k); } }
   unused(p) { const m = p.match(/^(.*?)(\.[^./]*)?$/); let out = p, i = 2; while (this.has(out)) out = `${m[1]}-${i++}${m[2] || ''}`; return out; }
@@ -161,7 +162,7 @@ export class Folder {
       // O arquivo antigo só é trocado no close(). Se algo falhar antes, ele continua inteiro.
       try { await w.write(data); await w.close(); } catch (x) { await w.abort?.().catch(() => {}); throw x; }
       if ((await e.handle.getFile()).size !== (data instanceof Blob ? data.size : new Blob([data]).size)) throw new Error('o arquivo gravado ficou incompleto');
-      e.mtime = (await e.handle.getFile()).lastModified;
+      e.mtime = (await e.handle.getFile()).lastModified; e.disco = e.text;
     }
     e.dirty = false;
   }
