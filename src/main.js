@@ -214,7 +214,9 @@ const source = (node) => { const n = node?.closest?.('[data-eid]'); return n ? S
 let token = 0;
 
 async function renderAll() { await renderFrame(); renderPanels(); syncBar(); layout(); }
-async function renderFrame() {
+let carga = null; // o carregamento do #frame em andamento
+function renderFrame() { const c = carregarFrame().finally(() => { if (carga === c) carga = null; }); return carga = c; }
+async function carregarFrame() {
   const mine = ++token, y = frame.contentWindow?.scrollY || 0;
   const html = await editHtml(S.page, S.folder, S.styles);
   if (mine !== token) return;
@@ -244,6 +246,8 @@ function remendar(vivo, velho, novo) {
   return true;
 }
 async function refresh() {
+  // Enquanto o #frame carrega ele não tem corpo, e o que for trocado nele se perde: a mudança espera a página chegar.
+  while (carga) await carga.catch(() => {});
   const mine = ++token, root = S.page.annotated();
   await rewrite(root, S.page, S.folder, 'b');
   if (mine !== token) return;
@@ -865,7 +869,7 @@ if (embedded) {
   $('#open').textContent = 'Abrir uma cópia da pasta';
 } else if (!canPick) $('#support').textContent = 'Neste navegador o site é salvo como ZIP. Para gravar direto na pasta, use o Chrome ou o Edge no computador.';
 else recall().then((handle) => { if (handle) { const b = $('#last'); b.hidden = false; b.append(` ${handle.name}`); b.addEventListener('click', () => openLast(handle)); } });
-window.__pastaviva = S; adiantar();
+S.testar = { renderFrame, refresh }; window.__pastaviva = S; adiantar();
 
 export { siteFiles, styleKey, setAttr, keys, pinAt, poseDoc, hoverEl, S, $, h, icon, button, iconBtn, toast, dialog, confirmBox, prompt, codeBox, guard, field, textIn, selectIn, check, colorIn, devicesRow, change, remind, refresh, refreshCss, renderAll, renderFrame, renderPanels, renderLeft, renderRight, renderTools, syncBar, syncRows, select, setStyle, found, bucket, setWidth, layout, shown, source, fdoc, frame, viewFrame, stage, over, boxOf, setBox, poses, pinOf, nameOf, canType, isBox, insertHtml, autoSpot, addBlock, expand, freshIds, newId, importPage, openPage, commitPage, pagesList, rel, chooseFile, upload, addUpload, start, openPicker, save, download, undo, redo, duplicate, removeSel, shift, copySel, paste, toggleView, openView, closeView, startText, finishText, findDrop, showDrop, dropAt, beginDrag, endDrag, newPage, editFile, deleteFile, prepare, slug, selection, jumpTo, snap, isDirty, place, rewriteCss, putStyle, hex, DEVICES, fontRow, RANGES, TRIGGERS, FONTS, GOOGLE, MOTOR, MOTOR3D, visiblePages };
 export { sceneUrl };

@@ -22,6 +22,19 @@ export default ({ F, css, openSite, setRow, read, ok, test }) => {
     await F(p).locator('#p2, #p2 ~ p').last().dblclick(); await p.keyboard.type('Novo texto'); await F(p).locator('h1').click(); await certo('texto digitado');
     await p.keyboard.press('Control+s'); await p.waitForTimeout(700); ok('gravou o formato rápido', (await read(p, 'pastaviva/estilos.css')).includes(':not(#e#e)'));
   });
+  test('mudança durante o carregamento', async (p) => {
+    await openSite(p, { 'index.html': pagina });
+    const r = await p.evaluate(async () => {
+      const m = __pastaviva, f = document.querySelector('#frame'), muda = (t) => { m.page.doc.querySelector('h1').textContent = t; }, saida = [];
+      // A mudança chega depois que o quadro começou a carregar: imediatamente ou um pouco depois.
+      for (const espera of [0, 2, 5, 10]) {
+        const comecou = new Promise((ok) => new MutationObserver((_, o) => { o.disconnect(); ok(); }).observe(f, { attributeFilter: ['srcdoc'] })), fim = m.testar.renderFrame(); await comecou; if (espera) await new Promise((ok) => setTimeout(ok, espera));
+        muda('t' + espera); await m.testar.refresh(); await fim; saida.push(f.contentDocument.querySelector('h1')?.textContent === 't' + espera);
+      }
+      return saida;
+    });
+    ok('nada se perde nem dá erro', r.every(Boolean), r.join());
+  });
   test('estilos no formato antigo', async (p) => {
     await openSite(p, { 'index.html': '<!DOCTYPE html><html><head><link rel="stylesheet" href="pastaviva/estilos.css"></head><body><h1 id="t" data-e="abc123">Oi</h1></body></html>', 'pastaviva/estilos.css': ':is([data-e="abc123"], #e#e) { color: rgb(1, 2, 3); }\n:is([data-e="abc123"], #e#e):hover { opacity: 0.5; }\n:is([data-e="abc123"], #e#e#e)[data-variante="x"] { color: rgb(9, 9, 9); }\n@media (max-width: 640px) {\n:is([data-e="abc123"], #e#e) { color: rgb(4, 5, 6); }\n}\n' });
     const r = await p.evaluate(() => [...__pastaviva.styles.rules.entries()]); ok('lê o formato antigo inteiro', JSON.stringify(r) === JSON.stringify([['abc123', { pc: { color: 'rgb(1, 2, 3)' }, hover: { opacity: '0.5' }, celular: { color: 'rgb(4, 5, 6)' } }], ['abc123|x||', { pc: { color: 'rgb(9, 9, 9)' } }]]), JSON.stringify(r)); ok('e mostra', (await css(F(p).locator('#t'), 'color')) === 'rgb(1, 2, 3)');

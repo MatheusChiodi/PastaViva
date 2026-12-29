@@ -98,7 +98,7 @@ export default ({ test, ok, openSite, F, read, block, PNG }) => {
   });
   test('juntas: vídeo da pasta toca em Visualizar', async (p) => {
     await openSite(p, { 'index.html': '<!DOCTYPE html><html><head></head><body><h1>Oi</h1><div data-ui="video" data-video="videos/a.mp4" style="width:300px;height:200px"><button data-parte="tocar">Tocar</button></div></body></html>', 'videos/a.mp4': 'x' });
-    await p.locator('#bar').getByText('Visualizar').click(); const v = p.frameLocator('iframe[srcdoc]:visible'); await v.locator('[data-montado] [data-parte=tocar]').click(); const s = await v.locator('video').getAttribute('src'); ok('endereço que abre', /^(data:video|blob:)/.test(s), s);
+    await p.locator('#bar').getByText('Visualizar').click(); const v = p.frameLocator('iframe[srcdoc]:visible'); await v.locator('[data-montado] [data-parte=tocar]').waitFor(); await p.waitForTimeout(400); /* a prévia muda de lugar ao abrir, e o clique cairia fora */ await v.locator('[data-montado] [data-parte=tocar]').click(); const s = await v.locator('video').getAttribute('src'); ok('endereço que abre', /^(data:video|blob:)/.test(s), s);
   });
   test('juntas: todos os blocos, salvar e reabrir', async (p) => {
     await openSite(p, { 'index.html': '<!DOCTYPE html><html><head></head><body><main></main></body></html>' }); const b = p.locator('.blocks button:not([hidden])'), n = await b.count(); let postos = 0; const fora = [];
