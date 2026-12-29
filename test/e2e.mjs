@@ -4,8 +4,12 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { createServer } from 'node:http';
 import { readFile, mkdir, readdir } from 'node:fs/promises';
 const shots = process.env.SHOTS || 'out'; await mkdir(shots, { recursive: true });
-const app = await readFile('dist/pastaviva.html');
-const server = createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end(app); }).listen(0);
+// A versão em partes, igual à que vai ao ar. ARQUIVO=1 testa a de um arquivo só.
+const inicio = process.env.ARQUIVO ? '/pastaviva.html' : '/index.html', TIPOS = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript', css: 'text/css', woff2: 'font/woff2', wasm: 'application/wasm', json: 'application/json', webmanifest: 'application/manifest+json', svg: 'image/svg+xml', png: 'image/png' };
+const server = createServer(async (q, r) => {
+  const c = decodeURIComponent(q.url.split('?')[0]), f = c === '/' || !/\.\w+$/.test(c) ? inicio : c;
+  try { const b = await readFile(new URL('../dist' + f, import.meta.url)); r.setHeader('content-type', TIPOS[f.split('.').at(-1)] || 'application/octet-stream'); r.end(b); } catch { r.statusCode = 404; r.end(); }
+}).listen(0);
 const url = `http://localhost:${server.address().port}/`;
 const browser = await chromium.launch({ executablePath: process.env.CHROME || '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }).catch(() => chromium.launch({ executablePath: '/usr/bin/google-chrome' }));
 let failed = 0; const only = process.env.ONLY, tests = [], heavy = [], log = new AsyncLocalStorage();

@@ -3,6 +3,7 @@
 import './desmonte.css';
 import { ext } from './registro.js';
 import { passeio } from './passeio.js';
+import { carregar3d } from './tres.js';
 import { S, h, icon, button, iconBtn, stage, frame, fdoc, source, shown, select, nameOf, syncBar, layout } from './main.js';
 
 const COPIA = ['font', 'font-stretch', 'font-variation-settings', 'font-feature-settings', 'letter-spacing', 'word-spacing', 'line-height', 'color', 'text-align', 'text-transform', 'text-decoration', 'text-shadow', 'text-indent', 'text-wrap', 'white-space', 'word-break', 'overflow-wrap', 'hyphens', 'direction', 'writing-mode', '-webkit-text-stroke', '-webkit-text-fill-color', 'list-style',
@@ -148,9 +149,10 @@ let chegando = false;
 ext.opened.push(() => { chegando = !S.folder.handle && !window.__semAbertura && !calmo.matches; if (chegando) document.body.classList.add('chegando'); });
 const chegou = () => {
   if (!chegando) return; chegando = false;
-  Promise.race([fdoc().fonts.ready, new Promise((r) => setTimeout(r, 1200))]).then(() => setTimeout(async () => { try { await montagem(); } finally { document.body.classList.remove('chegando'); passeio(); } }, 350));
+  const cenas = fdoc().querySelector('[data-scene]') && carregar3d().catch(() => {});
+  Promise.race([Promise.all([fdoc().fonts.ready, cenas]), new Promise((r) => setTimeout(r, cenas ? 3000 : 1200))]).then(() => setTimeout(async () => { try { await montagem(); } finally { document.body.classList.remove('chegando'); passeio(); } }, 350));
 };
-ext.frame.push({ loaded: () => { chegou(); refazer(); }, refreshed: refazer, css: refazer, posed: refazer });
+ext.frame.push({ loaded: () => { chegou(); refazer(); }, refreshed: refazer, css: refazer, posed: refazer, cenas: refazer });
 ext.layout.push(() => { if (D.on) queueMicrotask(por); return false; });
 ext.rendered.push(() => { if (D.on) { marcar(); if (S.view) sai(); } });
 ext.touched.push(() => { if (D.on && S.view) sai(); });

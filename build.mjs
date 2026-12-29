@@ -1,9 +1,11 @@
-// Gera dist/pastaviva.html: o editor inteiro em um arquivo só.
+// Gera duas versões do editor: dist/index.html, em partes que o navegador guarda e baixa conforme o uso (é a que vai ao ar),
+// e dist/pastaviva.html, inteira em um arquivo só, para baixar e abrir do computador.
 import { build } from 'esbuild';
 import { join, extname } from 'node:path';
 import opentype from 'opentype.js';
 import wawoff2 from 'wawoff2';
-import { readFile, writeFile, mkdir, readdir, copyFile } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, readdir, copyFile, rm } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 const code = (await Promise.all((await readdir('src', { recursive: true })).filter((f) => f.endsWith('.js')).map((f) => readFile('src/' + f, 'utf8')))).join('');
 const names = new Set([...code.matchAll(/'([a-z][a-z0-9-]*)'/g)].map((m) => m[1]));
 // Letras do texto 3D, no formato que o three.js lê. Vão em um arquivo à parte, só com as fontes usadas no site.
@@ -41,12 +43,31 @@ const run = async (entry, extra = {}) => (await build({ entryPoints: [entry], bu
 const text = (files, ext) => files.find((f) => f.path.endsWith(ext)).text.trim();
 const motor = text(await run('src/motor.js'), '.js');
 const motor3d = '/* three.js, licença MIT, threejs.org */\n' + text(await run('src/motor3d.js'), '.js');
-const app = await run('src/main.js', { define: { 'import.meta.url': '"https://pastaviva.invalid/"' } });
-const marca = await readFile('src/marca.svg', 'utf8').then((t) => t.trim());
-const html = (await readFile('src/index.html', 'utf8')).replace(/\{\{(\w+)\}\}/g, (_, k) => ({ marca, icone: encodeURIComponent(marca), css: text(app, '.css'), motor: safe(motor), motor3d: safe(motor3d), letras: safe('window.PastaVivaLetras=' + JSON.stringify(letras)), app: text(app, '.js').replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--') })[k]);
-await mkdir('dist', { recursive: true }); await writeFile('dist/pastaviva.html', html);
+const define = { 'import.meta.url': '"https://pastaviva.invalid/"' }, codigoLetras = safe('window.PastaVivaLetras=' + JSON.stringify(letras)); safe(motor); safe(motor3d);
+const marca = await readFile('src/marca.svg', 'utf8').then((t) => t.trim()), casca = await readFile('src/index.html', 'utf8');
+const pagina = (partes) => casca.replace(/\{\{(\w+)\}\}/g, (_, k) => ({ marca, icone: encodeURIComponent(marca), motor, ...partes })[k]);
+await rm('dist/a', { recursive: true, force: true }); await mkdir('dist/a', { recursive: true });
+
+// Em um arquivo só. As partes grandes ficam como texto e só viram código quando são usadas.
+const app = await run('src/main.js', { define });
+const html = pagina({ estilo: `<style>${text(app, '.css')}</style>`, codigo: `<script type="text/plain" id="rt-letras">${codigoLetras}</script>\n<script type="text/plain" id="rt-motor3d">${motor3d}</script>\n<script>${text(app, '.js').replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--')}</script>` });
+await writeFile('dist/pastaviva.html', html);
+
+// Em partes. O nome de cada arquivo muda com o conteúdo, então o navegador pode guardá-lo para sempre.
+const web = await build({ entryPoints: ['src/main.js'], bundle: true, splitting: true, minify: true, metafile: true, format: 'esm', target: 'es2022', charset: 'utf8', legalComments: 'none', outdir: 'dist/a', entryNames: '[name]-[hash]', chunkNames: '[name]-[hash]', assetNames: '[name]-[hash]', plugins: [plugin], loader: { '.woff2': 'file' }, define });
+const solto = async (nome, t) => { const f = `a/${nome}-${createHash('sha256').update(t).digest('hex').slice(0, 8)}.js`; await writeFile('dist/' + f, t); return '/' + f; };
+const url3d = await solto('motor-3d', motor3d), urlLetras = await solto('letras-3d', codigoLetras);
+const saidas = web.metafile.outputs, [entrada, dados] = Object.entries(saidas).find(([, o]) => o.entryPoint === 'src/main.js'), end = (f) => '/' + f.replace(/^dist\//, '');
+const junto = new Set(); (function anda(f) { for (const i of saidas[f].imports) if (i.kind === 'import-statement' && !junto.has(i.path)) { junto.add(i.path); anda(i.path); } })(entrada);
+const fonte = Object.keys(saidas).find((f) => f.endsWith('.woff2'));
+const depois = [url3d, urlLetras, ...Object.keys(saidas).filter((f) => f.endsWith('.js') && f !== entrada && !junto.has(f)).map(end)];
+await writeFile('dist/index.html', pagina({
+  estilo: `<link rel="preload" as="font" type="font/woff2" href="${end(fonte)}" crossorigin>\n${[...junto].map((f) => `<link rel="modulepreload" href="${end(f)}">\n`).join('')}<script type="module" src="${end(entrada)}"></script>\n<link rel="stylesheet" href="${end(dados.cssBundle)}">`,
+  codigo: `<script type="text/plain" id="rt-letras" data-src="${urlLetras}"></script>\n<script type="text/plain" id="rt-motor3d" data-src="${url3d}"></script>\n<script>window.__pedacos = ${JSON.stringify(depois)}</script>`,
+}));
 // Recorte automático de fundo: fica fora do editor e só é baixado quando a pessoa usa.
 await mkdir('dist/recorte', { recursive: true });
 const ort = 'node_modules/onnxruntime-web/dist/';
 for (const [a, b] of [[ort + 'ort.wasm.min.mjs', 'ort.mjs'], [ort + 'ort-wasm-simd-threaded.mjs'], [ort + 'ort-wasm-simd-threaded.wasm'], ['recursos/u2netp.onnx'], ['recursos/LEIAME.txt']]) await copyFile(a, 'dist/recorte/' + (b || a.split('/').pop()));
-console.log(`dist/pastaviva.html ${(html.length / 1e6).toFixed(2)} MB, ${Object.keys(icons).length} ícones`);
+const kb = (l) => (l.reduce((a, f) => a + saidas[f].bytes, 0) / 1e3).toFixed(0);
+console.log(`dist/index.html abre com ${kb([entrada, ...junto])} KB de código e ${kb([dados.cssBundle])} KB de estilo; dist/pastaviva.html ${(html.length / 1e6).toFixed(2)} MB, ${Object.keys(icons).length} ícones`);

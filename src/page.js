@@ -2,10 +2,11 @@
 import { resolve, relative, dirname } from './fs.js';
 import { separarFontes } from './temas.js';
 import { ext } from './registro.js';
+import { MOTOR3D, carregar3d } from './tres.js';
 
 export const CSS_PATH = 'pastaviva/estilos.css', MOTOR_PATH = 'pastaviva/motor.js', MOTOR3D_PATH = 'pastaviva/motor-3d.js', LETRAS_PATH = 'pastaviva/letras-3d.js';
 /** Fontes do texto 3D, só as que os textos (HTML das páginas) usam. */
-export const letras = (texts) => { const all = window.PastaVivaLetras, used = new Set(['forte']); for (const t of texts) for (const m of t.matchAll(/font(?:"|&quot;):(?:"|&quot;)(\w+)/g)) used.add(m[1]); return `window.PastaVivaLetras=${JSON.stringify(Object.fromEntries(Object.entries(all).filter(([k]) => used.has(k))))}`; };
+export const letras = (texts) => { const all = window.PastaVivaLetras || {}, used = new Set(['forte']); for (const t of texts) for (const m of t.matchAll(/font(?:"|&quot;):(?:"|&quot;)(\w+)/g)) used.add(m[1]); return `window.PastaVivaLetras=${JSON.stringify(Object.fromEntries(Object.entries(all).filter(([k]) => used.has(k))))}`; };
 const HAS_TEXT = '[data-scene*=\'"type":"texto"\']';
 /** Arquivos com o nome antigo do editor, trocados pelos novos na primeira gravação. */
 export const OLD_CSS = 'bancada/estilos.css';
@@ -162,8 +163,8 @@ async function gltfParts(folder, from, u) {
   const j = JSON.parse(await (await folder.blob(p)).text()), dir = u.slice(0, u.lastIndexOf('/') + 1);
   return [...(j.buffers || []), ...(j.images || [])].map((x) => x.uri).filter((x) => x && !/^data:/i.test(x)).map((x) => dir + x);
 }
-export async function viewHtml(page, folder, styles, motor, motor3d) {
-  const use = page.syncHead();
+export async function viewHtml(page, folder, styles, motor) {
+  const use = page.syncHead(); if (use.scene) await carregar3d();
   const root = page.doc.documentElement.cloneNode(true);
   dropOwn(root, page); ext.copy.forEach((f) => f(root, page, 'site'));
   const models = {};
@@ -183,7 +184,7 @@ export async function viewHtml(page, folder, styles, motor, motor3d) {
   head.append(s);
   if (use.motion) head.append(script(motor));
   if (use.words) head.append(script(letras([page.doc.documentElement.outerHTML])));
-  if (use.scene) head.append(script(motor3d));
+  if (use.scene) head.append(script(MOTOR3D));
   for (const f of used) if (f.kind === 'script') head.append(script(f.code));
   return '<!DOCTYPE html>' + root.outerHTML;
 }

@@ -1,5 +1,4 @@
 // Estúdio de arte: a mesa, a seleção e tudo que acontece com o mouse, o dedo e o teclado.
-import './arte.css';
 import { S, h, $, icon, button, iconBtn, confirmBox, slug, insertHtml, autoSpot, change, rel, syncBar, renderLeft, toast } from '../main.js';
 import { camada, fundo, granulado, larguraLivre, lugar, medir, pagina, traco, usos } from './desenhar.js';
 import { carregar, familia } from './fontes.js';

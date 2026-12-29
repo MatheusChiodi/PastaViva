@@ -1,4 +1,4 @@
-@font-face{font-family:Archivo;src:url(archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%}
+@font-face{font-family:Archivo;src:url(archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
 :root{--mat:#17594a;--mat2:#0f4236;--panel:#f3f6f5;--field:#fff;--ink:#12211d;--soft:#53645e;--line:#d0d9d5;--pc:#d99400;--tablet:#d13b75;--celular:#2f6bff;--now:var(--pc);--pasta:#b9e34d;--tinta-pasta:#10382d;--on:#d9efae;--hover:#e6eee4;--shadow:0 6px 18px rgba(6,32,25,.3);font:13px/1.4 Archivo,system-ui,sans-serif;color:var(--ink)}
 body[data-device=tablet]{--now:var(--tablet)}body[data-device=celular]{--now:var(--celular)}
 *{box-sizing:border-box}[hidden]{display:none!important}

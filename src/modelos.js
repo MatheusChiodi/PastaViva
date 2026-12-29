@@ -1,7 +1,7 @@
 // Modelos de site: miniaturas vivas, prévia e uso.
 import './modelos.css';
 import { ext } from './registro.js';
-import { S, h, button, iconBtn, toast, guard as protege, dialog, importPage, openPage, start, commitPage, slug, renderAll, change, MOTOR, MOTOR3D } from './main.js';
+import { S, h, button, iconBtn, toast, guard as protege, dialog, importPage, openPage, start, commitPage, slug, renderAll, change, MOTOR } from './main.js';
 import { EXAMPLE } from './blocks.js';
 import { TEMAS, cabe as larguraDe, gravarTema, temTema } from './temas.js';
 import { expandir } from './pacote.js';
@@ -58,7 +58,7 @@ export const verModelo = guard(async (m) => {
   const larg = [['PC', 'monitor', 1280], ['Celular', 'smartphone', 390]].map(([n, ic, v]) => iconBtn(`Ver no ${n}`, ic, (e) => { w = v; larg.forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); cabe(); }, { 'aria-pressed': String(v === w) }));
   d.append(h('header', h('div', h('h2', m.nome), h('span', m.para)), h('div.group', larg, button('Usar este modelo', null, async () => { d.close(); await usarModelo(m); }, '.primary'), iconBtn('Fechar', 'x', () => d.close()))), palco);
   document.body.append(d); d.showModal(); ro.observe(palco); cabe();
-  f.srcdoc = await viewHtml(page, folder, styles, MOTOR, MOTOR3D);
+  f.srcdoc = await viewHtml(page, folder, styles, MOTOR);
 });
 const vazia = () => S.page && !S.page.doc.body.textContent.trim() && !S.page.doc.body.querySelector('img,video,canvas,svg,[data-scene],section');
 /** Sem pasta aberta, cria o site em memória. Com pasta, preenche a página vazia ou cria outra. */

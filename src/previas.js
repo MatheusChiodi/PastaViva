@@ -1,18 +1,18 @@
 // Miniaturas da aba Adicionar: seções prontas aparecem com o tema do site, e cenas 3D são fotografadas uma vez.
 import { ext } from './registro.js';
 import { h } from './main.js';
-import PRONTAS from './previas.json';
+import { carregar3d } from './tres.js';
 import { miniDe } from './meus-blocos.js';
 
 // Fotos já tiradas dos blocos que vêm no editor. Bloco novo sem foto é fotografado na hora.
-const fotos = new Map(Object.entries(PRONTAS)), fila = []; let ocupado = false;
+const fotos = new Map(), prontas = import('./previas.json').then((m) => { for (const [k, v] of Object.entries(m.default)) fotos.set(k, v); }).catch(() => {}), fila = []; let ocupado = false;
 async function fotografar() {
   if (ocupado) return; ocupado = true;
   const estudio = h('div', { 'aria-hidden': 'true', style: 'position:fixed;left:0;top:0;width:240px;height:150px;opacity:0;pointer-events:none;z-index:-1' }); document.body.append(estudio);
   while (fila.length) {
     const { cena, k, img } = fila.shift(); if (!img.isConnected) continue; const alvo = h('div', { style: 'position:absolute;inset:0' }); alvo.setAttribute('data-scene', cena); estudio.replaceChildren(alvo);
     try {
-      const m = window.PastaViva3D.mount(alvo, { editor: true, progress: () => 0.35 });
+      await carregar3d(); const m = window.PastaViva3D.mount(alvo, { editor: true, progress: () => 0.35 });
       // A foto sai logo depois do desenho: no quadro seguinte a tela já foi limpa.
       const url = await new Promise((ok) => { let n = 0; const q = () => { if (++n > 5) return ok(m.canvas?.toDataURL('image/webp', 0.85)); requestAnimationFrame(q); }; requestAnimationFrame(q); });
       m.dispose(); if (url) { fotos.set(k, url); img.src = url; img.hidden = false; }
@@ -26,8 +26,8 @@ function foto(nome, cena, fundo) {
   if (fotos.has(nome)) img.src = fotos.get(nome);
   else {
     // Só fotografa o que continua à vista: passar rolando pela lista não custa nada.
-    img.hidden = true; let espera = 0;
-    const olho = new IntersectionObserver((l) => { clearTimeout(espera); if (l.at(-1).isIntersecting) espera = setTimeout(() => { olho.disconnect(); if (fotos.has(nome)) { img.src = fotos.get(nome); img.hidden = false; return; } fila.push({ cena, k: nome, img }); fotografar(); }, 350); }); olho.observe(caixa);
+    img.hidden = true; let espera = 0; prontas.then(() => { if (fotos.has(nome) && !img.src) { img.src = fotos.get(nome); img.hidden = false; } });
+    const olho = new IntersectionObserver((l) => { clearTimeout(espera); if (l.at(-1).isIntersecting) espera = setTimeout(() => { olho.disconnect(); if (fotos.has(nome)) { if (!img.src) img.src = fotos.get(nome); img.hidden = false; return; } fila.push({ cena, k: nome, img }); fotografar(); }, 350); }); olho.observe(caixa);
   }
   return caixa;
 }
