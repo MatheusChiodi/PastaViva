@@ -1,6 +1,7 @@
 // Página aberta: guarda o HTML original como fonte e produz as versões de edição e de visualização.
 import { resolve, relative, dirname } from './fs.js';
 import { separarFontes } from './temas.js';
+import { ext } from './registro.js';
 
 export const CSS_PATH = 'pastaviva/estilos.css', MOTOR_PATH = 'pastaviva/motor.js', MOTOR3D_PATH = 'pastaviva/motor-3d.js';
 /** Arquivos com o nome antigo do editor, trocados pelos novos na primeira gravação. */
@@ -36,6 +37,10 @@ export class Page {
     };
     const script = (src) => { const s = doc.createElement('script'); s.setAttribute('defer', ''); s.setAttribute('src', src); return s; };
     want(CSS_PATH, doc.querySelector('[data-e],html[data-tema]'), (h) => { const l = doc.createElement('link'); l.rel = 'stylesheet'; l.setAttribute('href', h); return l; });
+    for (const f of ext.site) want(f.path, doc.querySelector(f.uses), f.kind === 'script' ? script : (h) => { const l = doc.createElement('link'); l.rel = 'stylesheet'; l.setAttribute('href', h); return l; });
+    // Os estilos feitos no editor vêm por último, para valerem sobre os de fábrica.
+    const own = (p) => [...head.querySelectorAll('link[href]')].find((n) => resolve(path, n.getAttribute('href')) === p), mine = own(CSS_PATH);
+    if (mine) for (const f of ext.site) { const l = f.kind === 'style' && own(f.path); if (l && l.compareDocumentPosition(mine) & 2) mine.before(l, '\n'); }
     want(MOTOR_PATH, motion, script);
     want(MOTOR3D_PATH, scene, script);
     return { motion: !!motion, scene: !!scene };
@@ -115,7 +120,7 @@ export async function rewrite(root, page, folder, kind) {
 
 const dropOwn = (root, page) => {
   root.querySelectorAll('meta[http-equiv="Content-Security-Policy" i]').forEach((n) => n.remove());
-  for (const n of root.querySelectorAll('link[href],script[src]')) if ([CSS_PATH, MOTOR_PATH, MOTOR3D_PATH, ...OLD].includes(resolve(page.path, n.getAttribute('href') || n.getAttribute('src')))) n.remove();
+  for (const n of root.querySelectorAll('link[href],script[src]')) if ([CSS_PATH, MOTOR_PATH, MOTOR3D_PATH, ...ext.site.map((f) => f.path), ...OLD].includes(resolve(page.path, n.getAttribute('href') || n.getAttribute('src')))) n.remove();
 };
 
 export async function editHtml(page, folder, styles) {
@@ -131,7 +136,8 @@ export async function editHtml(page, folder, styles) {
     img:not([src]),img[src=""]{min-width:80px;min-height:60px;background:rgba(23,89,74,.16)}`;
   // Nada da página pode executar durante a edição. O sandbox precisa permitir scripts porque, sem isso, o navegador não mostra <canvas>.
   const guard = doc.createElement('meta'); guard.setAttribute('http-equiv', 'Content-Security-Policy'); guard.setAttribute('content', "script-src 'none'; object-src 'none'; base-uri 'none'");
-  root.querySelector('head').append(l, s, ui); root.querySelector('head').prepend(guard);
+  const base = doc.createElement('style'); base.textContent = ext.site.filter((f) => f.kind === 'style').map((f) => f.code + (f.edit || '')).join('\n');
+  root.querySelector('head').append(l, base, s, ui); root.querySelector('head').prepend(guard);
   return '<!DOCTYPE html>' + root.outerHTML;
 }
 
@@ -154,9 +160,12 @@ export async function viewHtml(page, folder, styles, motor, motor3d) {
   const script = (code) => { const s = doc.createElement('script'); s.textContent = code; return s; };
   const s = doc.createElement('style'); s.textContent = await css(folder, styles.text(), CSS_PATH, 'd');
   head.prepend(script(SHIM), script(`window.__pastavivaModels=${JSON.stringify(models).replace(/</g, '\\u003c')};window.__pastavivaResolve=u=>window.__pastavivaModels[u]||u`));
+  const used = ext.site.filter((f) => page.doc.querySelector(f.uses));
+  for (const f of used) if (f.kind === 'style') { const b = doc.createElement('style'); b.textContent = f.code; head.append(b); }
   head.append(s);
   if (use.motion) head.append(script(motor));
   if (use.scene) head.append(script(motor3d));
+  for (const f of used) if (f.kind === 'script') head.append(script(f.code));
   return '<!DOCTYPE html>' + root.outerHTML;
 }
 export { dirname };

@@ -120,6 +120,7 @@ function commitPage() {
 /** Passa a página aberta para a pasta e deixa cada funcionalidade gerar os seus arquivos. */
 async function prepare() { commitPage(); for (const f of ext.save) await f(); }
 
+const siteFiles = () => [[MOTOR_PATH, MOTOR], [MOTOR3D_PATH, MOTOR3D], ...ext.site.map((f) => [f.path, f.code])];
 const save = guard(async () => {
   if (!S.folder || S.saving) return;
   finishText(); S.saving = true;
@@ -129,7 +130,7 @@ const save = guard(async () => {
     const texts = await Promise.all(pages.map((p) => f.text(p)));
     const keep = new Set(); for (const t of texts) for (const m of t.matchAll(/data-e="([\w-]+)"/g)) keep.add(m[1]);
     if (S.dirtyStyles || (keep.size && !f.has(CSS_PATH))) f.setText(CSS_PATH, S.styles.text(keep));
-    for (const [file, code] of [[MOTOR_PATH, MOTOR], [MOTOR3D_PATH, MOTOR3D]]) if (texts.some((t) => t.includes(file)) && (await f.text(file)) !== code) f.setText(file, code);
+    for (const [file, code] of siteFiles()) if (texts.some((t) => t.includes(file)) && (await f.text(file)) !== code) f.setText(file, code);
     S.dirtyStyles = false;
     if (!f.handle && canPick) {
       const handle = await showDirectoryPicker({ mode: 'readwrite', id: 'pastaviva' }); let cheia = false;
@@ -146,7 +147,7 @@ const save = guard(async () => {
 const download = guard(async () => {
   await prepare();
   if (S.dirtyStyles) S.folder.setText(CSS_PATH, S.styles.text());
-  for (const [file, code] of [[MOTOR_PATH, MOTOR], [MOTOR3D_PATH, MOTOR3D]]) if (!S.folder.has(file) && pagesList().some((p) => S.folder.textNow(p)?.includes(file))) S.folder.setText(file, code);
+  for (const [file, code] of siteFiles()) if (!S.folder.has(file) && pagesList().some((p) => S.folder.textNow(p)?.includes(file))) S.folder.setText(file, code);
   const url = URL.createObjectURL(await S.folder.zip());
   h('a', { href: url, download: `${S.folder.name}.zip` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -271,6 +272,7 @@ function poseDoc(d) {
     }
     el.style.pointerEvents = posed && pin && +d.defaultView.getComputedStyle(el).opacity < 0.05 ? 'none' : '';
   }
+  for (const f of ext.still) { const u = f(d); if (u) unpose.push(u); }
   return unpose;
 }
 
@@ -593,9 +595,10 @@ function renderRight() {
   if (!S.page) return; rows = [];
   const p = $('#right'), el = S.sel;
   if (!el) return keepScroll(p, h('div.head', h('strong', 'Página')), h('div.scroll', pagePanel()));
-  const body = [ext.right.map((f) => f(el)), { style: stylePanel, content: contentPanel, motion: motionPanel }[S.right](el), ext[S.right].map((f) => f(el))];
+  const mine = ext.tabs.find((t) => t.id === S.right);
+  const body = [ext.right.map((f) => f(el)), mine ? mine.render(el) : [{ style: stylePanel, content: contentPanel, motion: motionPanel }[S.right](el), ext[S.right].map((f) => f(el))]];
   if (p.dataset.tab !== S.right) p.replaceChildren(); p.dataset.tab = S.right;
-  keepScroll(p, tabs(S.right, [['style', 'Estilo'], ['content', 'Conteúdo'], ['motion', 'Animação']], (k) => { S.right = k; renderRight(); }), h('div.scroll', body));
+  keepScroll(p, tabs(S.right, [['style', 'Estilo'], ['content', 'Conteúdo'], ['motion', 'Animação'], ...ext.tabs.map((t) => [t.id, t.label])], (k) => { S.right = k; renderRight(); }), h('div.scroll', body));
 }
 const field = (label, control, hint) => h('label.field', h('span', label), control, hint && h('small', hint));
 const textIn = (value, onchange, extra = {}) => h('input', { type: 'text', value: value ?? '', onchange: (e) => onchange(e.target.value.trim()), ...extra });
