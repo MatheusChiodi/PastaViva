@@ -3,7 +3,7 @@ import { build } from 'esbuild';
 import { join, extname } from 'node:path';
 import opentype from 'opentype.js';
 import wawoff2 from 'wawoff2';
-import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, readdir, copyFile } from 'node:fs/promises';
 const code = (await Promise.all((await readdir('src', { recursive: true })).filter((f) => f.endsWith('.js')).map((f) => readFile('src/' + f, 'utf8')))).join('');
 const names = new Set([...code.matchAll(/'([a-z][a-z0-9-]*)'/g)].map((m) => m[1]));
 // Letras do texto 3D, no formato que o three.js lê. Vão em um arquivo à parte, só com as fontes usadas no site.
@@ -45,4 +45,8 @@ const app = await run('src/main.js', { define: { 'import.meta.url': '"https://pa
 const marca = await readFile('src/marca.svg', 'utf8').then((t) => t.trim());
 const html = (await readFile('src/index.html', 'utf8')).replace(/\{\{(\w+)\}\}/g, (_, k) => ({ marca, icone: encodeURIComponent(marca), css: text(app, '.css'), motor: safe(motor), motor3d: safe(motor3d), letras: safe('window.PastaVivaLetras=' + JSON.stringify(letras)), app: text(app, '.js').replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--') })[k]);
 await mkdir('dist', { recursive: true }); await writeFile('dist/pastaviva.html', html);
+// Recorte automático de fundo: fica fora do editor e só é baixado quando a pessoa usa.
+await mkdir('dist/recorte', { recursive: true });
+const ort = 'node_modules/onnxruntime-web/dist/';
+for (const [a, b] of [[ort + 'ort.wasm.min.mjs', 'ort.mjs'], [ort + 'ort-wasm-simd-threaded.mjs'], [ort + 'ort-wasm-simd-threaded.wasm'], ['recursos/u2netp.onnx'], ['recursos/LEIAME.txt']]) await copyFile(a, 'dist/recorte/' + (b || a.split('/').pop()));
 console.log(`dist/pastaviva.html ${(html.length / 1e6).toFixed(2)} MB, ${Object.keys(icons).length} ícones`);

@@ -25,6 +25,8 @@ Ao salvar, cada arquivo só é trocado depois de copiado para `versoes/`. Apagar
 | `src/temas.js`, `src/tema-painel.js`, `src/cor.js` | Tema do site inteiro. Fica em uma `@layer tema` no começo de `estilos.css`; use `var(--tema-…, reserva)` em blocos novos |
 | `src/modelos.js`, `src/modelos/` | Modelos de site, um por arquivo, com a escrita curta de `base.js` |
 | `src/meus-blocos.js`, `src/pacote.js` | Blocos guardados e blocos iguais em todas as páginas |
+| `src/arte/` | Estúdio de arte: camadas, formas, texto, fotos, desenho, modelos e exportação. A arte fica em `artes/nome.svg`, com as camadas dentro do próprio arquivo; com foto, a página usa `artes/nome.webp` |
+| `recursos/` | Modelo que apaga o fundo das fotos, copiado para `dist/recorte/` e baixado só quando a pessoa usa |
 | `src/inicio.js` | Tela inicial |
 | `src/motor.js`, `src/motor3d.js` | Vão junto com o site publicado |
 | `src/estudio.js`, `src/estudio-tela.js`, `src/estudio.css` | Estúdio 3D: encaixe no editor e tela |

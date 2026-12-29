@@ -1,0 +1,2 @@
+u2netp.onnx: modelo U²-Netp (Qin e outros, 2020), licença Apache 2.0. https://github.com/xuebinqin/U-2-Net
+Usado para apagar o fundo de fotos dentro do navegador. O executor é o onnxruntime-web, licença MIT.

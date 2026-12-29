@@ -9,3 +9,4 @@ import './aparelhos.js';
 import './linha.js';
 import './efeitos.js';
 import './edicao/index.js';
+import './arte/index.js';
