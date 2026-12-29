@@ -134,20 +134,22 @@ const dropOwn = (root, page) => {
   for (const n of root.querySelectorAll('link[href],script[src]')) if ([CSS_PATH, MOTOR_PATH, LETRAS_PATH, MOTOR3D_PATH, ...ext.site.map((f) => f.path), ...OLD].includes(resolve(page.path, n.getAttribute('href') || n.getAttribute('src')))) n.remove();
 };
 
+/** Na edição, vh vem de --pv-vh quando o quadro é mais alto que uma tela comum. Nada disso vai para o site. */
+export const comVh = (t) => t.replace(/(-?[\d.]+)vh\b/g, 'calc($1 * var(--pv-vh, 1vh))');
 export async function editHtml(page, folder, styles) {
   const root = page.annotated();
   dropOwn(root, page);
   await rewrite(root, page, folder, 'b'); page.corpo = root.querySelector('body');
   const doc = root.ownerDocument, s = doc.createElement('style');
-  const f = separarFontes(styles.text()); s.id = '__pastaviva_css'; s.textContent = await css(folder, f.css, CSS_PATH, 'b');
+  const f = separarFontes(styles.text()); s.id = '__pastaviva_css'; s.textContent = comVh(await css(folder, f.css, CSS_PATH, 'b'));
   const l = doc.createElement('link'); l.id = '__pastaviva_fontes'; l.rel = 'stylesheet'; if (f.href) l.setAttribute('href', f.href);
-  const ui = doc.createElement('style');
+  const ui = doc.createElement('style'); ui.id = '__pastaviva_ui';
   ui.textContent = `[data-eid]{cursor:default}[contenteditable]{cursor:text;outline:none}
     :is(div,section,header,footer,main,nav,article,aside,ul,ol,form,figure):not([data-scene]):empty{min-height:56px;background-image:repeating-linear-gradient(135deg,rgba(23,89,74,.16) 0 6px,transparent 6px 12px)}
     img:not([src]),img[src=""]{min-width:80px;min-height:60px;background:rgba(23,89,74,.16)}`;
   // Nada da página pode executar durante a edição. O sandbox precisa permitir scripts porque, sem isso, o navegador não mostra <canvas>.
   const guard = doc.createElement('meta'); guard.setAttribute('http-equiv', 'Content-Security-Policy'); guard.setAttribute('content', "script-src 'none'; object-src 'none'; base-uri 'none'");
-  const base = doc.createElement('style'); base.textContent = ext.site.filter((f) => f.kind === 'style').map((f) => f.code + (f.edit || '')).join('\n');
+  const base = doc.createElement('style'); base.id = '__pastaviva_base'; base.textContent = ext.site.filter((f) => f.kind === 'style').map((f) => f.code + (f.edit || '')).join('\n');
   root.querySelector('head').append(l, base, s, ui); root.querySelector('head').prepend(guard);
   return '<!DOCTYPE html>' + root.outerHTML;
 }

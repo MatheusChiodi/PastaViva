@@ -28,6 +28,7 @@ Ao salvar, cada arquivo só é trocado depois de copiado para `versoes/`. Apagar
 | `src/temas.js`, `src/tema-painel.js`, `src/cor.js` | Tema do site inteiro. Fica em uma `@layer tema` no começo de `estilos.css`; use `var(--tema-…, reserva)` em blocos novos |
 | `src/modelos.js`, `src/modelos/` | Modelos de site, um por arquivo, com a escrita curta de `base.js` |
 | `src/secoes/` | Seções prontas e “Criar meu site”. `desenhos.js` tem os desenhos por tipo (todos recebem o mesmo recheio, marcado com `data-p`), `figuras.js` as ilustrações nas cores do tema, `ramos.js` os textos por tipo de negócio, `motor.js` lê uma seção e põe em outro desenho, `fazer.js` monta as propostas |
+| `src/visuais.js` | Visuais prontos de letra, foto, fundo e sombra no alto da aba Estilo, e a escolha de fonte que experimenta na página (encaixe `ext.fonte`) |
 | `src/meus-blocos.js`, `src/pacote.js` | Blocos guardados e blocos iguais em todas as páginas |
 | `src/arte/` | Estúdio de arte: camadas, formas, texto, fotos, desenho, modelos e exportação. A arte fica em `artes/nome.svg`, com as camadas dentro do próprio arquivo; com foto, a página usa `artes/nome.webp` |
 | `recursos/` | Modelo que apaga o fundo das fotos, copiado para `dist/recorte/` e baixado só quando a pessoa usa |

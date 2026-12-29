@@ -9,6 +9,7 @@ test('criar-site', async (p) => {
   const antes = await p.locator('.cr-legenda strong').allInnerTexts(); await p.click('.outras'); ok('outras três mudam', (await p.locator('.cr-legenda strong').allInnerTexts()).join() !== antes.join());
   await p.locator('.cr-legenda button').first().click(); await p.locator('.ready #bar select').waitFor(); await F(p).locator('[data-secao^=rodape]').waitFor();
   ok('site com nove seções', (await F(p).locator('[data-secao]').count()) === 9); ok('WhatsApp vira link', (await F(p).locator('a[href="https://wa.me/5511912345678"]').count()) > 0);
+  ok('página enche a área de edição', await p.evaluate(() => innerHeight - document.querySelector('#frame').getBoundingClientRect().bottom < 60));
   ok('sem sobra de atalho no HTML', await p.evaluate(() => { const t = __pastaviva.page.html(); return !/PROPRIA|\$(destaque|texto|fundo)| s="|undefined/.test(t); }));
   const largura = async (w) => { await p.click(`.devices .${w}`); await quieto(p); return F(p).locator('html').evaluate((h) => h.scrollWidth - h.clientWidth); }; ok('cabe no celular', (await largura('celular')) <= 1, String(await largura('celular')));
 });
@@ -33,5 +34,20 @@ test('foto-na-secao', async (p) => {
   await p.evaluate(() => { const s = __pastaviva; s.page.doc.querySelector('[data-p=item]').insertAdjacentHTML('beforeend', '<div data-p="figura"><img src="img/b.png" alt="Minha foto"></div>'); return s.testar.renderFrame(); });
   await F(p).locator('#serv h2').click(); await p.click('.qual'); await p.locator('.galeria .cartao', { hasText: 'Mosaico' }).click(); await F(p).locator('#serv[data-secao^="itens/mosaico"]').waitFor(); ok('a foto vai junto', (await F(p).locator('#serv [data-p=item]:first-child img[alt="Minha foto"]').count()) === 1);
   await p.locator('.troca [aria-label="Desenho anterior"]').click(); await quieto(p); await p.locator('.troca [aria-label="Próximo desenho"]').click(); await quieto(p); ok('a foto volta depois de um desenho sem fotos', (await F(p).locator('#serv img[alt="Minha foto"]').count()) === 1);
+});
+test('visuais-prontos', async (p) => {
+  await openSite(p, { 'index.html': '<!DOCTYPE html><html><head><title>X</title><style>#alta{height:100vh;background:#dde}#pe{height:50vh}</style></head><body style="margin:0"><section id="alta"><h1>Ola mundo</h1><img src="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27200%27 height=%27200%27%3E%3Crect width=%27200%27 height=%27200%27 fill=%27teal%27/%3E%3C/svg%3E" alt="Foto" width="200" height="200"></section><section id="pe"><p>fim</p></section></body></html>' });
+  ok('site com 100vh próprio continua com uma tela', await p.evaluate(() => { const q = document.querySelector('#frame'), v = q.contentDocument.querySelector('#alta').offsetHeight; return v > 500 && v <= q.contentWindow.innerHeight + 1; }));
+  const h1 = F(p).locator('h1'), foto = F(p).locator('#alta img'), usa = async (n) => { await p.locator('.visual-grade button', { hasText: n }).click(); await quieto(p); };
+  await h1.click(); await usa('Bloco 3D'); ok('letra ganha relevo', (await css(h1, 'text-shadow')).split('rgb').length > 6);
+  await usa('Contorno'); ok('trocar de visual limpa o anterior', (await css(h1, 'text-shadow')) === 'none' && (await css(h1, '-webkit-text-fill-color')) === 'rgba(0, 0, 0, 0)');
+  ok('o escolhido fica marcado', (await p.locator('.visual-grade [aria-pressed=true]').innerText()).includes('Contorno'));
+  await p.keyboard.press('Control+z'); await p.waitForTimeout(500); ok('um desfazer volta um visual', (await css(h1, 'text-shadow')) !== 'none');
+  await h1.click(); await usa('Normal'); ok('normal tira tudo', (await css(h1, 'text-shadow')) === 'none');
+  const antes = await css(h1, 'font-family'); await p.click('.fonte-escolha'); const lista = p.locator('.fontes'); await lista.locator('input').fill('bowlby'); await lista.locator('button:visible').hover(); ok('fonte é provada na página', /Bowlby/.test(await css(h1, 'font-family')));
+  await p.keyboard.press('Escape'); ok('Esc devolve a fonte', (await css(h1, 'font-family')) === antes && !(await lista.count()));
+  await p.click('.fonte-escolha'); await lista.locator('input').fill('bowlby'); await lista.locator('button:visible').click(); await quieto(p); ok('fonte escolhida fica', /Bowlby/.test(await css(h1, 'font-family')));
+  await foto.click({ position: { x: 60, y: 104 } }); await quieto(p); await usa('Círculo'); ok('foto recortada', /circle/.test(await css(foto, 'clip-path'))); await p.locator('.visuais summary', { hasText: 'Tratamento' }).click(); await usa('Preto e branco'); ok('tratamento soma com o recorte', /grayscale/.test(await css(foto, 'filter')) && /circle/.test(await css(foto, 'clip-path')));
+  await salvar(p); const h = await read(p, 'index.html'), c = await read(p, 'pastaviva/estilos.css'); ok('grava a fonte e o recorte, sem sobras do editor', /family=Bowlby/.test(h) && /clip-path/.test(c) && !/--pv-vh|__pastaviva/.test(h + c) && /100vh/.test(h));
 });
 };

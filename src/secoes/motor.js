@@ -17,7 +17,7 @@ export const recheioDaqui = (tipo, ramo = ramoAtual(), vez = 0) => { const fone 
 
 /* ---------- em site sem tema ---------- */
 /** Tema deduzido das cores que a página já tem, usado só como reserva de cada var(). */
-function temaDaPagina() {
+export function temaDaPagina() {
   const w = frame.contentWindow, c = w.getComputedStyle(w.document.body), opaca = (v) => (/, 0\)$|transparent/.test(v) ? null : paraHex(v));
   const fundo = opaca(c.backgroundColor) || opaca(w.getComputedStyle(w.document.documentElement).backgroundColor) || '#ffffff', texto = paraHex(c.color) || '#111111';
   const vivas = [...w.document.querySelectorAll('a,button')].slice(0, 60).flatMap((n) => { const x = w.getComputedStyle(n); return [opaca(x.backgroundColor), paraHex(x.color)]; }).filter((x) => x && lch(x).c > 0.06 && contraste(x, fundo) > 1.6), destaque = vivas[0] || texto, f = lch(fundo), d = lch(destaque), claro = f.l > 0.5;

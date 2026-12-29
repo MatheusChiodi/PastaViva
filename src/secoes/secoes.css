@@ -33,3 +33,6 @@ dialog.criador{width:100vw;height:100dvh;max-width:none;max-height:none;border-r
 .cr-legenda{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;margin-bottom:26px;background:#fff;border-radius:0 0 10px 10px;position:relative}.cr-legenda strong{font-size:15px}.cr-legenda button{min-height:38px;padding:0 18px}
 @media (max-width:860px){.criador[open]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;overflow:auto;align-content:start}.criador .cr-ficha{padding:16px 18px 20px;overflow:visible}.cr-ramos{flex-wrap:nowrap;overflow-x:auto;margin:0 -18px;padding:0 18px;scrollbar-width:none}.cr-ramos button{flex:none}.cr-mesa{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding:22px 18px 0;gap:14px}.cr-coluna{flex:0 0 78vw;height:120vw;scroll-snap-align:center}}
 @media (prefers-reduced-motion:reduce){.cr-coluna{animation:none}}
+
+.app #welcome .go #criar{grid-column:1/-1;order:-2}.app #welcome .go #criar~#open{grid-column:auto}
+@media (max-height:500px){.app #welcome .go #criar{grid-column:auto}}

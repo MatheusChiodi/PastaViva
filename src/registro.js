@@ -65,6 +65,8 @@ export const ext = {
   save: [],
   /** Lugar de um site que ainda não tem pasta, na primeira vez que é salvo: async (pasta) => handle ou null */
   destino: [],
+  /** Escolha de fonte no painel de estilo: (linha, select, el) => função que atualiza o que aparece */
+  fonte: [],
   /** Partes extras do painel Página, quando nada está selecionado: () => nós */
   page: [],
   /** Abas da direita: { id, label, render(el) => nós } */

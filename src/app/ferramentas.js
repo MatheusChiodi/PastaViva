@@ -77,6 +77,7 @@ export function ferramentas(el) {
       canType(el) && t('Escrever', 'type', () => { fecharRapido(); fecharFolha(); startText(el); }),
       img && t('Trocar', 'image', guard(async () => { const p = await chooseFile(...(el.localName === 'img' ? [IMAGE, 'image/*', 'imagem'] : [/\.(mp4|webm|mov|ogv)$/i, 'video/*', 'vídeo'])); if (p) await change(() => { el.setAttribute('src', rel(p)); el.removeAttribute('srcset'); }); })),
       texto && r('Cor', 'baseline', 'cor'), texto && r('Letra', 'a-large-small', 'letra'), r('Tamanho', 'scaling', 'tamanho'), texto && r('Alinhar', 'align-center', 'alinhar'),
+      !cena && t('Visuais', 'wand-sparkles', painel('style', 'Todos os ajustes')),
       !img && !cena && r('Fundo', 'paint-bucket', 'fundo'), r('Espaço', 'move-vertical', 'espaco'), r('Cantos', 'square-round-corner', 'cantos'),
       t('Animar', 'sparkles', painel('motion', 'Animação')), t('Conteúdo', 'text-cursor-input', painel('content', 'Conteúdo')),
       ext.tools.map((f) => extra(f(el))),

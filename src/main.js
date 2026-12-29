@@ -1,7 +1,7 @@
 import './app.css';
 import { Folder, remember, recall, resolve, relative, TEXT, IMAGE, VIDEO, MODEL, basename, dirname } from './fs.js';
 import { Styles, declarations, TABLET, CELULAR } from './styles.js';
-import { Page, OLD_CSS, CSS_PATH, MOTOR_PATH, MOTOR3D_PATH, LETRAS_PATH, letras, editHtml, viewHtml, rewrite, rewriteCss } from './page.js';
+import { Page, OLD_CSS, CSS_PATH, MOTOR_PATH, MOTOR3D_PATH, LETRAS_PATH, letras, editHtml, viewHtml, rewrite, rewriteCss, comVh } from './page.js';
 import { GROUPS, BLANK, EXAMPLE, PRESETS, SCROLL_PRESETS, SCENES } from './blocks.js';
 import { ext } from './registro.js';
 import { PAPEIS, lerTema, temTema, separarFontes } from './temas.js';
@@ -223,7 +223,7 @@ async function carregarFrame() {
   // Quando o documento antigo morre, leva junto o desenho das cenas 3D que ainda estão nele.
   for (const { scene } of scenes.values()) if (scene.canvas) document.adoptNode(scene.canvas);
   await new Promise((ok) => { frame.addEventListener('load', ok, { once: true }); frame.srcdoc = html; });
-  pintado = { d: fdoc(), corpo: S.page.corpo }; wire(fdoc()); frame.contentWindow.scrollTo(0, y); mountScenes(); poses(); ext.frame.forEach((f) => f.loaded?.(html));
+  pintado = { d: fdoc(), corpo: S.page.corpo }; wire(fdoc()); S.vhDoSite = [...fdoc().querySelectorAll('style:not([id^=__pastaviva])')].some((n) => /\d[sdl]?vh\b/.test(n.textContent)) || !!fdoc().querySelector('[style*="vh"]'); layout(); frame.contentWindow.scrollTo(0, y); mountScenes(); poses(); ext.frame.forEach((f) => f.loaded?.(html));
 }
 let pintado = null; // a última cópia da página posta no #frame, sem o que a edição muda por cima
 const porId = (l) => { const m = new Map(); for (const n of l) { const k = n.getAttribute('data-eid'); if (!k || m.has(k)) return null; m.set(k, n); } return m; };
@@ -280,7 +280,7 @@ function trocarRegras(s, t) {
   return true;
 }
 async function refreshCss() {
-  const f = separarFontes(S.styles.text()), t = await rewriteCss(S.folder, f.css, CSS_PATH, 'b'), s = fdoc()?.getElementById('__pastaviva_css'), l = fdoc()?.getElementById('__pastaviva_fontes');
+  const f = separarFontes(S.styles.text()), t = comVh(await rewriteCss(S.folder, f.css, CSS_PATH, 'b')), s = fdoc()?.getElementById('__pastaviva_css'), l = fdoc()?.getElementById('__pastaviva_fontes');
   if (s && !trocarRegras(s, t)) { s.textContent = t; s.pvNo = s.firstChild; } if (l && f.href && l.getAttribute('href') !== f.href) l.setAttribute('href', f.href);
   ext.frame.forEach((x) => x.css?.(t, f.href));
 }
@@ -331,12 +331,18 @@ function layout() {
   const box = stage.getBoundingClientRect(), pad = S.view ? 0 : 24, top = 34;
   const availW = Math.max(120, box.width - pad * 2), availH = Math.max(120, box.height - top - (S.view ? 0 : 16));
   S.scale = Math.min(1, availW / S.width);
-  // Altura parecida com a do aparelho, para medidas em vh saírem como no uso real.
-  const tall = Math.min(availH / S.scale, { pc: 1000, tablet: 1180, celular: 844 }[S.device]);
+  // No PC a página ocupa a área toda. As medidas em vh continuam contando com a altura de uma tela comum (--pv-vh),
+  // menos quando o CSS do próprio site usa vh: aí o quadro inteiro fica dessa altura.
+  const aparelho = Math.min(availH / S.scale, { pc: 1000, tablet: 1180, celular: 844 }[S.device]), livre = S.device === 'pc' && !S.view && !S.vhDoSite, tall = livre ? availH / S.scale : aparelho;
+  medirVh(livre ? aparelho : 0);
   const left = Math.round((box.width - S.width * S.scale) / 2);
   S.off = { x: left, y: top };
   for (const f of [frame, viewFrame]) f.style.cssText = `width:${S.width}px;height:${tall}px;transform:scale(${S.scale});left:${left}px;top:${top}px`;
   drawRuler(left);
+}
+function medirVh(alto) {
+  const d = fdoc(); if (!d?.head) return; let s = d.getElementById('__pastaviva_vh'); const t = alto ? `:root{--pv-vh:${alto / 100}px}` : '';
+  if (!s) { s = d.createElement('style'); s.id = '__pastaviva_vh'; d.head.append(s); } if (s.textContent !== t) s.textContent = t;
 }
 function drawRuler(left) {
   const r = $('#ruler'), k = S.scale; r.style.left = left + 'px'; r.style.width = S.width * k + 'px';
@@ -753,6 +759,7 @@ function fontRow(el) {
     const l = S.page.doc.createElement('link'); l.rel = 'stylesheet'; l.setAttribute('href', `https://fonts.googleapis.com/css2?family=${q}:wght@400;500;600;700&display=swap`); head.append(l, '\n'); S.dirtyPage = true;
     fdoc().head.append(fdoc().importNode(l, true)); syncBar();
   });
+  for (const f of ext.fonte) { const sync = f(row, s, el); rows.push(sync); sync(); }
   return row;
 }
 const SIDES = [['top', 'Cima'], ['right', 'Direita'], ['bottom', 'Baixo'], ['left', 'Esquerda']];
