@@ -24,8 +24,8 @@ export default ({ test, ok, openSite, F, css, read, block, setRow, row }) => {
     await p.keyboard.press('Control+z'); await p.waitForTimeout(600); ok('desfazer traz o tema de volta', (await css(corpo, 'background-color')) === 'rgb(248, 251, 254)');
   });
   test('tema ajustes', async (p) => {
-    await openSite(p, {}); await block(p, 'Cartões').click(); await abrirTema(p); await p.click('[title="Usar o tema Crachá"]'); await p.waitForTimeout(500);
-    const h2 = F(p).locator('h2'), cart = F(p).locator('h3').first().locator('..');
+    await openSite(p, {}); await block(p, 'Produtos e serviços').click(); await F(p).locator('[data-secao]').waitFor(); await abrirTema(p); await p.click('[title="Usar o tema Crachá"]'); await p.waitForTimeout(500);
+    const h2 = F(p).locator('h2'), cart = F(p).locator('[data-p=item]').first();
     ok('bloco pronto segue o tema', (await css(cart, 'border-radius')) === '20px' && (await css(h2, 'font-family')).includes('Bricolage'));
     await p.locator('.desliza', { hasText: 'Cantos' }).locator('input').fill('40'); await p.waitForTimeout(250); ok('cantos mudam na hora', (await css(cart, 'border-radius')) === '40px');
     await p.locator('.papel', { hasText: 'Fundo' }).locator('input').fill('#101010'); await p.waitForTimeout(250); ok('avisa quando fica difícil de ler', (await p.locator('.papel .selo.ruim').count()) > 0);

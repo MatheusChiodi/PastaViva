@@ -16,4 +16,5 @@ import './arte/index.js';
 import './interativo/index.js';
 import './dados/index.js';
 import './site/index.js';
+import './secoes/index.js';
 import './app/index.js';
