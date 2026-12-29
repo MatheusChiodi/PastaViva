@@ -1,6 +1,7 @@
 // Configurações do site inteiro, em pastaviva/site.json. Nenhuma chave de acesso entra aqui: elas ficam só no navegador.
 import { S, pagesList, syncBar, slug } from '../main.js';
 import { Page } from '../page.js';
+import { completar } from '../dados/colecoes.js';
 export const SITE = 'pastaviva/site.json';
 const PADRAO = {
   v: 1, nome: '', endereco: '', icone: '', imagem: '', negocio: { tipo: '' }, redirecionar: [], verificacao: '',
@@ -28,4 +29,6 @@ export async function abrirPaginas() {
   for (const p of pagesList()) out.push([p, p === S.page?.path ? S.page : new Page(p, await S.folder.text(p))]);
   return out;
 }
+/** A página como fica no arquivo, com os itens dentro das listas. A que vem de abrirPaginas tem só o molde de cada lista. */
+export const cheia = (p, pg) => (pg.doc.querySelector('[data-lista]') ? new Page(p, completar(p, pg.html()), { cru: true }) : pg);
 export const slugDe = (t) => slug(t).replace(/[._]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50).replace(/-+$/, '');

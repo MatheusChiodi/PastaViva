@@ -164,7 +164,7 @@ export function endereco(u) {
   const y = u.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{6,})/), v = u.match(/vimeo\.com\/(?:video\/)?(\d+)/);
   if (y) return { id: y[1], url: `https://www.youtube-nocookie.com/embed/${y[1]}?autoplay=1&rel=0` };
   if (v) return { url: `https://player.vimeo.com/video/${v[1]}?autoplay=1&dnt=1` };
-  return u && !/^\s*(javascript|data):/i.test(u) ? { arquivo: u } : null;
+  return u && !/^\s*(javascript:|data:(?!video\/))/i.test(u) ? { arquivo: u } : null;
 }
 export function montar(raiz) {
   for (const el of [raiz, ...raiz.querySelectorAll('[data-ui]')]) {

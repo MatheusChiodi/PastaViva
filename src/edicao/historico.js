@@ -110,8 +110,9 @@ export const openHistory = guard(async (tab = 'versoes') => {
     let css = texts.find(([p]) => p === CSS_PATH)?.[1];
     if (only) {
       // Traz só os estilos dos elementos desta página e mantém os das outras.
-      const st = Styles.parse(S.folder.textNow(CSS_PATH) || ''), back = Styles.parse(css || ''), html = texts.find(([p]) => p === only)[1];
-      for (const m of html.matchAll(/data-e="([\w-]+)"/g)) back.rules.has(m[1]) ? st.rules.set(m[1], back.rules.get(m[1])) : st.rules.delete(m[1]); css = st.text();
+      const st = Styles.parse(S.folder.textNow(CSS_PATH) || ''), back = Styles.parse(css || ''), html = texts.find(([p]) => p === only)[1], ids = new Set([...html.matchAll(/data-e="([\w-]+)"/g)].map((m) => m[1]));
+      // Variantes e estados ficam em chaves que começam pelo elemento: raiz|variante|estado|dentro.
+      for (const k of [...st.rules.keys()]) if (ids.has(k.split('|')[0])) st.rules.delete(k); for (const [k, r] of back.rules) if (ids.has(k.split('|')[0])) st.rules.set(k, r); css = st.text();
     } else css ??= '';
     for (const [p, t] of texts) if (p !== CSS_PATH) S.folder.setText(p, t);
     if (css || S.folder.has(CSS_PATH)) S.folder.setText(CSS_PATH, css);

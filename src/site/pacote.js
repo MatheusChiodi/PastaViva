@@ -32,7 +32,7 @@ async function acelerar(files, diz) {
   let i = 0;
   for (const p of html) {
     diz(`Deixando leve ${++i} de ${html.length} páginas`, i / html.length);
-    const pg = new Page(p, await files.get(p).blob.text()), d = pg.doc, imgs = [...d.querySelectorAll('body img')]; let n = 0;
+    const pg = new Page(p, await files.get(p).blob.text(), { cru: true }), d = pg.doc, imgs = [...d.querySelectorAll('body img')]; let n = 0;
     for (const im of imgs) {
       const q = resolve(p, im.getAttribute('src')), primeira = n++ < 1;
       if (v.preguica) { if (!im.hasAttribute('loading') && !primeira) im.setAttribute('loading', 'lazy'); if (!im.hasAttribute('decoding')) im.setAttribute('decoding', 'async'); if (primeira && !im.hasAttribute('fetchpriority')) im.setAttribute('fetchpriority', 'high'); }
@@ -91,7 +91,7 @@ export async function montar(prov, base, diz = () => {}) {
   for (const p of f.list()) { if (!publico(p)) continue; const b = await f.blob(p); if (b.size > 95e6) { fora.push(p); continue; } files.set(p, { p, blob: b }); }
   if (!files.has('index.html')) throw new Error('o site precisa de uma página index.html, que é a que abre primeiro');
   // A página de erro abre em qualquer endereço, então precisa saber onde o site começa.
-  if (files.has('404.html') && base) { const pg = new Page('404.html', await files.get('404.html').blob.text()); if (!pg.doc.querySelector('base')) { const b = pg.doc.createElement('base'); b.setAttribute('href', new URL(base).pathname.replace(/\/*$/, '/')); pg.doc.head.prepend(b); files.set('404.html', { p: '404.html', blob: new Blob([pg.html()], { type: 'text/html' }) }); } }
+  if (files.has('404.html') && base) { const pg = new Page('404.html', await files.get('404.html').blob.text(), { cru: true }); if (!pg.doc.querySelector('base')) { const b = pg.doc.createElement('base'); b.setAttribute('href', new URL(base).pathname.replace(/\/*$/, '/')); pg.doc.head.prepend(b); files.set('404.html', { p: '404.html', blob: new Blob([pg.html()], { type: 'text/html' }) }); } }
   const peso = await acelerar(files, diz); await redirecionar(files, prov, base);
   return { lista: [...files.values()], peso, fora };
 }

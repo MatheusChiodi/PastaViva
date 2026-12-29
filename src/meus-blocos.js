@@ -5,13 +5,14 @@ import { guardar, buscar, resolve, relative, IMAGE, VIDEO, MODEL, FONT, dirname 
 import { Page, CSS_PATH } from './page.js';
 import { Styles } from './styles.js';
 import { empacotar, expandir } from './pacote.js';
+import { mapRefs } from './edicao/enderecos.js';
 import { lerTema, gravarTema, congelar, temTema } from './temas.js';
 // main.js ainda está carregando quando este arquivo roda.
 const guard = (fn) => (...a) => protege(fn)(...a);
 
 let lista = []; buscar('blocos').then((l) => { if (l) { lista = l; if (S.page && S.left === 'add') renderLeft(); } });
 const gravar = () => guardar('blocos', lista);
-const ENDERECOS = ['src', 'poster', 'data', 'xlink:href', 'href'], URL_CSS = /url\(\s*(["']?)([^"')]+)\1\s*\)/g;
+const ENDERECOS = ['src', 'poster', 'data', 'xlink:href', 'href', 'data-video'], URL_CSS = /url\(\s*(["']?)([^"')]+)\1\s*\)/g;
 const arquivo = (p) => [IMAGE, VIDEO, MODEL, FONT].some((r) => r.test(p));
 
 /** Troca cada endereço local do trecho. fn recebe o endereço e de onde ele é relativo. */
@@ -21,7 +22,8 @@ function enderecos(raiz, pagina, fn) {
     if (el.hasAttribute('srcset')) el.setAttribute('srcset', el.getAttribute('srcset').split(/,\s+/).map((x) => { const [u, d] = x.trim().split(/\s+/); return [fn(u, pagina) ?? u, d].filter(Boolean).join(' '); }).join(', '));
     if (el.hasAttribute('style')) el.setAttribute('style', el.getAttribute('style').replace(URL_CSS, (all, q, u) => { const v = fn(u, pagina); return v == null ? all : `url("${v}")`; }));
     for (const a of ['s', 't', 'm', 'h']) if (el.hasAttribute(a)) el.setAttribute(a, el.getAttribute(a).replace(URL_CSS, (all, q, u) => { const v = fn(u, CSS_PATH); return v == null ? all : `url("${v}")`; }));
-    if (el.hasAttribute('data-scene')) try { el.setAttribute('data-scene', JSON.stringify(JSON.parse(el.getAttribute('data-scene')), (k, v) => (k === 'model' && v ? fn(v, pagina) ?? v : v))); } catch { /* cena inválida */ }
+    if (el.hasAttribute('data-estados')) try { el.setAttribute('data-estados', JSON.stringify(JSON.parse(el.getAttribute('data-estados')), (k, v) => (typeof v === 'string' ? v.replace(URL_CSS, (all, q, u) => { const n = fn(u, CSS_PATH); return n == null ? all : `url("${n}")`; }) : v))); } catch { /* trecho alterado à mão */ }
+    if (el.hasAttribute('data-scene')) try { el.setAttribute('data-scene', JSON.stringify(JSON.parse(el.getAttribute('data-scene')), (k, v) => ((k === 'model' || k === 'map') && typeof v === 'string' && v ? fn(v, pagina) ?? v : v))); } catch { /* cena inválida */ }
   }
 }
 const guardarBloco = guard(async (el) => {
@@ -29,7 +31,8 @@ const guardarBloco = guard(async (el) => {
   const t = lerTema(S.styles), c = empacotar(el, S.styles, (v) => congelar(v, t)), usados = [], itens = [];
   c.removeAttribute('data-bloco');
   enderecos(c, S.page.path, (u, de) => { const p = resolve(de, u); if (!p || !S.folder.has(p) || !arquivo(p)) return null; let i = usados.indexOf(p); if (i < 0) i = usados.push(p) - 1; return `pv-arquivo:${i}`; });
-  for (const p of usados) itens.push({ nome: p, blob: await S.folder.blob(p) });
+  // Cópia dos bytes: o arquivo original pode mudar ou sumir da pasta depois.
+  for (const p of usados) { const b = await S.folder.blob(p); itens.push({ nome: p, blob: new Blob([await b.arrayBuffer()], { type: b.type }) }); }
   lista = [{ id: Date.now().toString(36), nome, html: c.outerHTML, itens }, ...lista]; await gravar(); S.left = 'add'; renderPanels();
   toast(`“${nome}” está em Meus blocos e pode ser usado em qualquer site.`);
 });
@@ -83,9 +86,8 @@ const grupo = (el) => el.closest?.('[data-bloco]');
 const paginaDe = (p) => (p === S.page.path ? S.page : new Page(p, S.folder.textNow(p) || ''));
 /** Escreve o trecho com endereços certos para a outra página, que pode estar em outra pasta. */
 function levar(el, de, para) {
-  const c = el.cloneNode(true);
-  if (dirname(de) !== dirname(para)) enderecos(c, de, (u, base) => { if (base === CSS_PATH || /^(#|[a-z][a-z\d+.-]*:|\/)/i.test(u)) return null; const m = u.match(/^([^?#]*)(.*)$/), p = resolve(de, m[1]); return p ? relative(para, p) + m[2] : null; });
-  return c;
+  if (dirname(de) === dirname(para)) return el.cloneNode(true);
+  const t = document.createElement('template'); t.innerHTML = mapRefs(de, el.outerHTML, (p) => p, para); return t.content.firstElementChild;
 }
 const base = new Map(); // último conteúdo repetido de cada grupo
 const chave = (el, pagina) => levar(el, pagina, 'index.html').outerHTML;

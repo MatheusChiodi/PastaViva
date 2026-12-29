@@ -129,6 +129,15 @@ export async function writeAll(folder, versions, ask) {
     if (!(await ask('Não consegui guardar a cópia de segurança', `${e.message}. Se gravar assim mesmo, não dará para voltar à versão anterior pelo Histórico.`, 'Gravar sem cópia'))) return { done: 0, failed, stopped: true };
   }
   let done = 0;
+  // Renomear só a caixa das letras (Foto.png para foto.png): no Windows e no Mac os dois nomes são o mesmo arquivo.
+  // O antigo sai antes, já copiado, para que apagá-lo depois não leve o novo junto.
+  if (safe) for (const [p, e] of [...folder.gone]) {
+    const q = folder.parecido(p); if (!q) continue; const novo = folder.files.get(q);
+    try {
+      if (novo.text == null) { const b = await folder.blob(q); novo.blob = new Blob([await b.arrayBuffer()], { type: b.type }); }
+      const velho = await e.handle.getFile(); await versions.toTrash(p, velho); await folder.erase(p); folder.gone.delete(p); novo.dirty = true; if (!targets.includes(q)) targets.push(q);
+    } catch (x) { if (x.name === 'NotFoundError') continue; console.warn(p, x); failed.push([p, x]); const i = targets.indexOf(q); if (i >= 0) targets.splice(i, 1); }
+  }
   for (const p of targets) try { await folder.write(p); done++; } catch (e) { console.warn(p, e); failed.push([p, e]); }
   // Apaga por último, e só se tudo que devia ser gravado foi.
   if (!failed.length && safe) for (const [p, e] of [...folder.gone]) try {

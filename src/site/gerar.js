@@ -3,7 +3,8 @@ import LOJA from 'site:./motor-loja.js';
 import MOTOR_SITE from 'site:./motor-site.js';
 import { S, renderFrame, renderPanels } from '../main.js';
 import { ext } from '../registro.js';
-import { site, usado, SITE, abrirPaginas, tipoDe, slugDe } from './dados.js';
+import { completar } from '../dados/colecoes.js';
+import { site, usado, cheia, SITE, abrirPaginas, tipoDe, slugDe } from './dados.js';
 import { arrumar, mapas, semBusca } from './cabeca.js';
 import { chavePix } from './pix.js';
 import { traduzir, seletores, original, arquivoDe } from './idiomas.js';
@@ -29,11 +30,11 @@ export async function gerar() {
   const versoesDe = (p) => (s.idiomas.length ? [[lingua, p], ...s.idiomas.map((c) => [c, `${c}/${p}`])] : []);
   const loja = temLoja(todas), scripts = [loja && LOJA_JS, metricasLigadas(s) && SITE_JS].filter(Boolean);
   let corpo = false; const mapa = [];
-  const cuida = (pg, p, versoes) => { arrumar(pg, p, f, { scripts, versoes, base }); if (!semBusca(pg.doc) && p !== '404.html') mapa.push([p, versoes]); };
+  const cuida = (pg, p, versoes) => { arrumar(pg, p, f, { scripts, versoes, base, lida: cheia(p, pg).doc }); if (!semBusca(pg.doc) && p !== '404.html') mapa.push([p, versoes]); };
   for (const [p, pg] of proprias) {
     const v = nomes.has(p) ? versoesDe(p) : []; if (v.length && seletores(pg, p, v) && pg === S.page) corpo = true;
-    if (nomes.has(p)) cuida(pg, p, v); else arrumar(pg, p, f, { scripts, base });
-    const h = pg.html(); if (h !== antes.get(p)) f.setText(p, h);
+    if (nomes.has(p)) cuida(pg, p, v); else arrumar(pg, p, f, { scripts, base, lida: cheia(p, pg).doc });
+    const h = pg.html(); if (h !== antes.get(p)) f.setText(p, completar(p, h));
   }
   const vivas = new Set();
   for (const c of s.idiomas) for (const [p, pg] of normais) {

@@ -11,14 +11,15 @@ const HAS_TEXT = '[data-scene*=\'"type":"texto"\']';
 /** Arquivos com o nome antigo do editor, trocados pelos novos na primeira gravação. */
 export const OLD_CSS = 'bancada/estilos.css';
 const OLD = [OLD_CSS, 'bancada/motor.js', 'bancada/motor-3d.js'];
-const URL_ATTRS = ['src', 'poster', 'data', 'href'];
+const URL_ATTRS = ['src', 'poster', 'data', 'href', 'data-video'];
 let counter = 0;
 
 export class Page {
-  constructor(path, html) { this.path = path; this.load(html); }
-  load(html) {
+  /** cru: mantém a página como está no arquivo, com as listas já preenchidas. Sem isso, cada lista volta a ser só o molde. */
+  constructor(path, html, { cru } = {}) { this.path = path; this.load(html, cru); }
+  load(html, cru) {
     this.doc = new DOMParser().parseFromString(html || '<!doctype html><html><head></head><body></body></html>', 'text/html');
-    ext.read.forEach((f) => f(this.doc));
+    if (!cru) ext.read.forEach((f) => f(this.doc));
     this.ids = new WeakMap(); this.byId = new Map();
   }
   idOf(el) { let id = this.ids.get(el); if (!id) { id = String(++counter); this.ids.set(el, id); } this.byId.set(id, el); return id; }
