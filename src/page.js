@@ -14,6 +14,7 @@ export class Page {
   constructor(path, html) { this.path = path; this.load(html); }
   load(html) {
     this.doc = new DOMParser().parseFromString(html || '<!doctype html><html><head></head><body></body></html>', 'text/html');
+    ext.read.forEach((f) => f(this.doc));
     this.ids = new WeakMap(); this.byId = new Map();
   }
   idOf(el) { let id = this.ids.get(el); if (!id) { id = String(++counter); this.ids.set(el, id); } this.byId.set(id, el); return id; }
@@ -47,7 +48,7 @@ export class Page {
   }
   html() {
     const t = this.doc.doctype;
-    return `<!DOCTYPE ${t ? t.name : 'html'}${t?.publicId ? ` PUBLIC "${t.publicId}" "${t.systemId}"` : ''}>\n${this.doc.documentElement.outerHTML}\n`;
+    return `<!DOCTYPE ${t ? t.name : 'html'}${t?.publicId ? ` PUBLIC "${t.publicId}" "${t.systemId}"` : ''}>\n${this.doc.documentElement.outerHTML.replace(/\s*<\/body>\s*<\/html>$/, '\n</body></html>')}\n`;
   }
 
   annotated() {
@@ -58,6 +59,7 @@ export class Page {
       b[i].setAttribute('data-eid', this.idOf(el));
       if (el.localName === 'script') { b[i].removeAttribute('src'); b[i].textContent = ''; b[i].type = 'text/plain'; }
     });
+    ext.copy.forEach((f) => f(copy, this, 'edicao'));
     return copy;
   }
 }
@@ -150,7 +152,7 @@ addEventListener('submit',e=>{const a=e.target.getAttribute('action')||'';if(!/^
 export async function viewHtml(page, folder, styles, motor, motor3d) {
   const use = page.syncHead();
   const root = page.doc.documentElement.cloneNode(true);
-  dropOwn(root, page);
+  dropOwn(root, page); ext.copy.forEach((f) => f(root, page, 'site'));
   const models = {};
   for (const el of root.querySelectorAll('[data-scene]')) {
     try { const c = JSON.parse(el.getAttribute('data-scene')), p = resolve(page.path, c.model); if (p && folder.has(p)) models[c.model] = await folder.url(p, 'd'); } catch { /* cena inválida */ }

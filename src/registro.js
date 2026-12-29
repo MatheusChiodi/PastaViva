@@ -41,6 +41,16 @@ export const ext = {
   resize: [], resized: [],
   /** Página em edição: { loaded(html), refreshed(), css(texto), posed(), tick() }, todos opcionais. tick roda a cada quadro */
   frame: [],
+  /** Logo depois de ler o HTML de uma página: (document) => void */
+  read: [],
+  /** Cópia da página que será mostrada: (raiz, página, 'edicao' ou 'site') => void. Não muda o original. Cópias do mesmo elemento dividem o data-eid */
+  copy: [],
+  /** Página pedida e página que abre no lugar: (caminho) => outro caminho ou null */
+  route: [],
+  /** Páginas que não aparecem nas listas do editor: (caminho) => bool */
+  hidden: [],
+  /** Edição de texto direto na página: (el) => true se assumiu */
+  text: [],
   /** Disposição da área de edição: () => true se posicionou o #frame no lugar do editor */
   layout: [],
   /** Antes de gravar na pasta, baixar o ZIP ou publicar: async () => void. Bom para gerar arquivos */

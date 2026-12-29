@@ -91,6 +91,7 @@ async function start(folder) {
   await openPage(pages.find((p) => p === last) || pages.find((p) => p === 'index.html') || pages.find((p) => basename(p) === 'index.html') || pages[0]);
 }
 const pagesList = () => S.folder.list(/\.html?$/i).filter((p) => !p.startsWith('pastaviva/'));
+const visiblePages = () => pagesList().filter((p) => !ext.hidden.some((f) => f(p)));
 /** Transforma os atalhos s, t, m, h dos modelos em estilos do editor. */
 function expand(root) {
   const keys = { s: 'pc', t: 'tablet', m: 'celular', h: 'hover' };
@@ -106,7 +107,7 @@ function importPage(path, html) {
 }
 
 async function openPage(path) {
-  commitPage();
+  commitPage(); for (const f of ext.route) path = f(path) || path;
   S.page = new Page(path, await S.folder.text(path)); S.sel = null; S.undo = []; S.redo = []; S.open.clear();
   await renderAll();
   const body = S.page.doc.body;
@@ -206,7 +207,11 @@ const undo = () => travel(S.undo, S.redo), redo = () => travel(S.redo, S.undo);
 /* ---------- área de edição ---------- */
 const frame = $('#frame'), viewFrame = $('#view'), stage = $('#stage');
 const fdoc = () => frame.contentDocument;
-const shown = (el) => (el && S.page.ids.has(el) ? fdoc()?.querySelector(`[data-eid="${S.page.ids.get(el)}"]`) : null);
+/** Nó da página em edição. Um elemento repetido em lista tem várias cópias: vale a que a pessoa apontou. */
+function shown(el, item = S.item) {
+  if (!el || !S.page.ids.has(el)) return null; const l = fdoc()?.querySelectorAll(`[data-eid="${S.page.ids.get(el)}"]`) || [];
+  return (l.length > 1 && item && [...l].find((n) => n.closest('[data-item]')?.getAttribute('data-item') === item)) || l[0] || null;
+}
 const source = (node) => { const n = node?.closest?.('[data-eid]'); return n ? S.page.byEid(n.getAttribute('data-eid')) : null; };
 let token = 0;
 
@@ -346,7 +351,7 @@ const setBox = (el, b) => { el.style.transform = `translate(${b.x}px,${b.y}px)`;
     tools.style.transform = `translate(${Math.max(6, Math.min(b.x, W - tw - 6))}px,${Math.max(S.off.y + 4, ty)}px)`;
   }
   tools.hidden = !on || S.dragging;
-  const hn = hoverEl && hoverEl !== S.sel && !S.dragging && !S.editing ? shown(hoverEl) : null;
+  const hn = hoverEl && hoverEl !== S.sel && !S.dragging && !S.editing ? shown(hoverEl, S.itemOver) : null;
   hoverBox.hidden = !hn; if (hn) setBox(hoverBox, boxOf(hn));
   ext.frame.forEach((f) => f.tick?.());
 })();
@@ -372,10 +377,10 @@ function renderTools() {
 /* ---------- eventos dentro da página ---------- */
 function wire(d) {
   hoverEl = null;
-  d.addEventListener('mousemove', (e) => { hoverEl = source(e.target); });
+  d.addEventListener('mousemove', (e) => { hoverEl = source(e.target); S.itemOver = e.target.closest?.('[data-item]')?.getAttribute('data-item'); });
   d.addEventListener('mouseleave', () => { hoverEl = null; });
   d.addEventListener('mousedown', (e) => { if (S.editing && !shown(S.editing)?.contains(e.target)) finishText(); });
-  d.addEventListener('click', (e) => { if (S.editing) return; e.preventDefault(); document.querySelectorAll('.drawer').forEach((x) => x.classList.remove('drawer')); const el = source(e.target); if (!ext.click.some((f) => f(el, e))) select(el); }, true);
+  d.addEventListener('click', (e) => { if (S.editing) return; e.preventDefault(); document.querySelectorAll('.drawer').forEach((x) => x.classList.remove('drawer')); const el = source(e.target); S.item = e.target.closest?.('[data-item]')?.getAttribute('data-item'); if (!ext.click.some((f) => f(el, e))) select(el); }, true);
   d.addEventListener('dblclick', (e) => { let el = source(e.target); while (el && !canType(el)) el = el.parentElement; if (el && !S.editing && !el.closest('[data-trava]')) { e.preventDefault(); select(el); startText(el); } });
   d.addEventListener('submit', (e) => e.preventDefault());
   d.addEventListener('keydown', keys);
@@ -391,6 +396,7 @@ function wire(d) {
 const INLINE = new Set(['b', 'strong', 'i', 'em', 'u', 's', 'a', 'span', 'br', 'small', 'mark', 'sub', 'sup', 'code', 'svg', 'img', 'abbr', 'time', 'wbr']);
 const canType = (el) => el.localName !== 'body' && !el.hasAttribute('data-scene') && !['img', 'video', 'input', 'textarea', 'select', 'svg', 'iframe', 'script', 'style', 'hr', 'br'].includes(el.localName) && !el.closest('svg') && [...el.querySelectorAll('*')].every((c) => INLINE.has(c.localName) || c.closest('svg')) && (el.textContent.trim() !== '' || /^(h\d|p|a|li|span|button|label)$/.test(el.localName));
 function startText(el) {
+  if (ext.text.some((f) => f(el))) return;
   const n = shown(el); if (!n) return;
   S.editing = el; S.before = n.innerHTML; n.contentEditable = 'true'; frame.contentWindow.focus(); n.focus();
   const r = fdoc().createRange(); r.selectNodeContents(n); const s = frame.contentWindow.getSelection(); s.removeAllRanges(); s.addRange(r); renderTools();
@@ -564,7 +570,7 @@ function syncBar() {
     h('div.brand', $('.marca').cloneNode(true), 'PastaViva'),
     h('div.group',
       h('button.folder', { type: 'button', title: 'Abrir outra pasta', onclick: openPicker }, icon('folder-open'), h('span', S.folder.name)),
-      h('select', { 'aria-label': 'Página', onchange: (e) => (e.target.value === '+' ? (e.target.value = S.page.path, newPage()) : openPage(e.target.value)) }, pagesList().map((p) => h('option', { value: p, selected: p === S.page.path }, p)), h('option', { value: '+' }, 'Nova página…'))),
+      h('select', { 'aria-label': 'Página', onchange: (e) => (e.target.value === '+' ? (e.target.value = S.page.path, newPage()) : openPage(e.target.value)) }, visiblePages().map((p) => h('option', { value: p, selected: p === S.page.path }, p)), h('option', { value: '+' }, 'Nova página…'))),
     h('div.devices', { role: 'group', 'aria-label': 'Aparelho' }, Object.entries(DEVICES).map(([k, [n, ic, w]]) => h('button.' + k, { type: 'button', 'aria-pressed': String(S.device === k), title: `${n}: ${w} px`, onclick: () => setWidth(w) }, icon(ic), h('span', n)))),
     h('div.group.end',
       !S.view && iconBtn('Desfazer (Ctrl+Z)', 'undo-2', undo, { disabled: !S.undo.length }), !S.view && iconBtn('Refazer (Ctrl+Y)', 'redo-2', redo, { disabled: !S.redo.length }),
@@ -693,9 +699,9 @@ const TAGS = [['h1', 'Título 1'], ['h2', 'Título 2'], ['h3', 'Título 3'], ['h
 function retag(el, tag) { change(() => { const n = S.page.doc.createElement(tag); for (const a of el.attributes) n.setAttribute(a.name, a.value); n.append(...el.childNodes); el.replaceWith(n); S.sel = n; }); }
 function contentPanel(el) {
   const t = el.localName, A = (label, name, hint) => field(label, textIn(el.getAttribute(name), (v) => setAttr(el, name, v)), hint), out = [];
-  if (canType(el) && !el.children.length) out.push(field('Texto', h('textarea', { rows: 3, value: el.textContent, onchange: (e) => change(() => { el.textContent = e.target.value; }, { panels: false }) })));
+  if (canType(el) && !el.children.length && !/"(texto|html)"/.test(el.getAttribute('data-liga') || '')) out.push(field('Texto', h('textarea', { rows: 3, value: el.textContent, onchange: (e) => change(() => { el.textContent = e.target.value; }, { panels: false }) })));
   if (TAGS.some(([k]) => k === t) && !el.hasAttribute('data-scene')) out.push(field('Tipo', selectIn(t, TAGS, (v) => retag(el, v))));
-  if (t === 'a') out.push(field('Leva para', textIn(el.getAttribute('href'), (v) => setAttr(el, 'href', v), { list: 'links' }), 'Página, #seção, site ou mailto:'), h('datalist', { id: 'links' }, [...pagesList().map(rel), ...[...S.page.doc.querySelectorAll('body [id]')].map((x) => '#' + x.id)].map((v) => h('option', { value: v }))), check('Abrir em outra aba', el.getAttribute('target') === '_blank', (v) => setAttr(el, 'target', v ? '_blank' : '')));
+  if (t === 'a') out.push(field('Leva para', textIn(el.getAttribute('href'), (v) => setAttr(el, 'href', v), { list: 'links' }), 'Página, #seção, site ou mailto:'), h('datalist', { id: 'links' }, [...visiblePages().map(rel), ...[...S.page.doc.querySelectorAll('body [id]')].map((x) => '#' + x.id)].map((v) => h('option', { value: v }))), check('Abrir em outra aba', el.getAttribute('target') === '_blank', (v) => setAttr(el, 'target', v ? '_blank' : '')));
   if (t === 'img' || t === 'video') {
     const re = t === 'img' ? [IMAGE, 'image/*', 'imagem'] : [VIDEO, 'video/*', 'vídeo'];
     out.push(A('Endereço', 'src'), button('Trocar arquivo', t === 'img' ? 'image' : 'video', guard(async () => { const p = await chooseFile(...re); if (p) await change(() => { el.setAttribute('src', rel(p)); el.removeAttribute('srcset'); }); })));
@@ -773,4 +779,4 @@ if (embedded) {
 else recall().then((handle) => { if (handle) { const b = $('#last'); b.hidden = false; b.append(` ${handle.name}`); b.addEventListener('click', () => openLast(handle)); } });
 window.__pastaviva = S;
 
-export { keys, pinAt, poseDoc, hoverEl, S, $, h, icon, button, iconBtn, toast, dialog, confirmBox, prompt, codeBox, guard, field, textIn, selectIn, check, colorIn, devicesRow, change, remind, refresh, refreshCss, renderAll, renderFrame, renderPanels, renderLeft, renderRight, renderTools, syncBar, syncRows, select, setStyle, found, bucket, setWidth, layout, shown, source, fdoc, frame, viewFrame, stage, over, boxOf, setBox, poses, pinOf, nameOf, canType, isBox, insertHtml, autoSpot, addBlock, expand, freshIds, newId, importPage, openPage, commitPage, pagesList, rel, chooseFile, upload, addUpload, start, openPicker, save, download, undo, redo, duplicate, removeSel, shift, copySel, paste, toggleView, openView, closeView, startText, finishText, findDrop, showDrop, dropAt, beginDrag, endDrag, newPage, editFile, deleteFile, prepare, slug, selection, jumpTo, snap, isDirty, place, rewriteCss, putStyle, hex, DEVICES, RANGES, TRIGGERS, FONTS, GOOGLE, MOTOR, MOTOR3D };
+export { keys, pinAt, poseDoc, hoverEl, S, $, h, icon, button, iconBtn, toast, dialog, confirmBox, prompt, codeBox, guard, field, textIn, selectIn, check, colorIn, devicesRow, change, remind, refresh, refreshCss, renderAll, renderFrame, renderPanels, renderLeft, renderRight, renderTools, syncBar, syncRows, select, setStyle, found, bucket, setWidth, layout, shown, source, fdoc, frame, viewFrame, stage, over, boxOf, setBox, poses, pinOf, nameOf, canType, isBox, insertHtml, autoSpot, addBlock, expand, freshIds, newId, importPage, openPage, commitPage, pagesList, visiblePages, rel, chooseFile, upload, addUpload, start, openPicker, save, download, undo, redo, duplicate, removeSel, shift, copySel, paste, toggleView, openView, closeView, startText, finishText, findDrop, showDrop, dropAt, beginDrag, endDrag, newPage, editFile, deleteFile, prepare, slug, selection, jumpTo, snap, isDirty, place, rewriteCss, putStyle, hex, DEVICES, RANGES, TRIGGERS, FONTS, GOOGLE, MOTOR, MOTOR3D };
