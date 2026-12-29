@@ -1,0 +1,21 @@
+.escolhendo #stage{outline:3px solid var(--pasta);outline-offset:-3px}.escolhendo #tools{display:none!important}
+.comp{margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--line)}.comp>button,.estados>button{width:100%;margin-top:8px}.comp .mhead h4{margin:12px 0 6px}
+.itens{list-style:none;margin:8px 0;padding:0}.itens li{display:flex;align-items:center;border-radius:5px}.itens li:hover{background:var(--hover)}.itens li[aria-current]{background:var(--on)}
+.itens .nome{flex:1;min-width:0;border:0!important;background:none;justify-content:flex-start;padding:0 6px;min-height:32px}.itens .nome span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.itens .ib{border:0;background:none;width:24px;min-height:32px;opacity:0}.itens li:is(:hover,:focus-within,[aria-current]) .ib{opacity:1}.itens li:is(:hover,:focus-within,[aria-current]) .ib:disabled{opacity:.3}
+.tipos{display:grid;grid-template-columns:1fr 1fr;gap:5px}.tipos button{justify-content:flex-start;padding:0 7px;font-size:12px;line-height:1.1;text-align:left}.tipos .i{color:var(--mat);flex:none}
+.alerta{margin:8px 0;padding:8px 10px;border-radius:6px;background:#fff0cf;color:#5d3c00}
+.passos ol{padding-left:20px;margin:0;display:grid;gap:10px}dialog .code.curto{height:180px;margin-top:8px}
+.estados{padding:10px 0 12px;border-bottom:1px solid var(--line)}.linha-comp{display:flex;gap:6px;align-items:center}.linha-comp small{color:var(--soft);margin-left:auto}.linha-comp .i{color:var(--mat)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 0}.chip{min-height:26px;padding:0 9px;font-size:12px;border-radius:13px;gap:5px}.chip[aria-pressed=true]{background:var(--mat);border-color:var(--mat);color:#fff}.chips .ib{width:26px;min-height:26px;border-radius:13px}.tem{width:6px;height:6px;border-radius:6px;background:var(--now)}
+.fluxo{margin:12px 0 18px;position:relative}.passo{position:relative;background:var(--field);border-radius:8px;padding:9px 10px 10px 14px;display:grid;gap:6px;box-shadow:inset 4px 0 var(--cor)}.passo+.passo{margin-top:12px}.passo+.passo::before{content:"";position:absolute;left:18px;top:-12px;height:12px;width:2px;background:var(--cor)}
+.quando{--cor:var(--pc)}.se{--cor:var(--celular)}.entao{--cor:#1f9d63}.senao{--cor:var(--tablet)}
+.regra{display:grid;gap:5px;padding:6px 0;border-top:1px dashed var(--line)}.regra-l{display:flex;gap:4px;align-items:center}.regra-l>:is(input,select,.alvo){flex:1;min-width:0}.regra-l .ib{border:0;background:none;width:24px}.regra-l strong{flex:1}
+.alvo{display:flex;gap:3px;align-items:center;min-width:0}.quem{flex:1;min-width:0;justify-content:flex-start;background:var(--on);border-color:transparent;font-weight:600;display:block;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:28px}p .quem{display:inline-block;max-width:100%}.alvo .mais{flex:none!important;width:26px;padding:0}
+.dica{color:var(--soft);font-size:12px}.bloco-l{display:grid;gap:6px;background:var(--field);border-radius:8px;padding:4px 10px 10px}.bloco-l .hint{margin:6px 0 0}
+.valor{background:var(--field);border-radius:8px;padding:8px;margin-top:8px;display:grid;gap:5px}
+.frase{width:100%;text-align:left;justify-content:flex-start;height:auto;padding:8px 10px;margin-top:6px;line-height:1.35;font-weight:450}
+#right .tabs button{padding:0 6px}
+#fios{position:absolute;width:100%;height:calc(100% + 34px);overflow:visible;pointer-events:none}#fios path{fill:none;stroke:#1f9d63;stroke-width:2;opacity:.45}#fios circle{fill:#1f9d63;opacity:.6}#fios .nao path{stroke:var(--tablet)}#fios .nao circle{fill:var(--tablet)}#fios .vivo path{stroke-width:3;opacity:1}#fios .vivo path:first-child{stroke-dasharray:9 6;animation:fio .7s linear infinite}#fios .vivo .seta{stroke-dasharray:none}#fios .vivo circle{opacity:1}
+#fios text{font:650 12px Archivo;fill:#fff;stroke:#146b43;stroke-width:7px;paint-order:stroke;text-anchor:middle;stroke-linejoin:round}#fios .foco{fill:rgba(31,157,99,.14);stroke:#1f9d63;stroke-width:2}
+@keyframes fio{to{stroke-dashoffset:-15}}@media (prefers-reduced-motion:reduce){#fios .vivo path{animation:none!important}}

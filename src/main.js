@@ -332,7 +332,7 @@ function select(el, { reveal, multi } = {}) {
   poses(); renderPanels();
   if (reveal) shown(el)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
-const NAMES = { h1: 'Título 1', h2: 'Título 2', h3: 'Título 3', h4: 'Título 4', h5: 'Título 5', h6: 'Título 6', p: 'Texto', a: 'Link', img: 'Imagem', video: 'Vídeo', section: 'Seção', div: 'Caixa', header: 'Topo', footer: 'Rodapé', nav: 'Menu', main: 'Conteúdo', ul: 'Lista', ol: 'Lista numerada', li: 'Item', button: 'Botão', form: 'Formulário', input: 'Campo', textarea: 'Campo longo', label: 'Rótulo', article: 'Artigo', span: 'Trecho', hr: 'Divisor', body: 'Página', svg: 'Desenho', iframe: 'Incorporado', figure: 'Figura' };
+const NAMES = { h1: 'Título 1', h2: 'Título 2', h3: 'Título 3', h4: 'Título 4', h5: 'Título 5', h6: 'Título 6', p: 'Texto', a: 'Link', img: 'Imagem', video: 'Vídeo', section: 'Seção', div: 'Caixa', header: 'Topo', footer: 'Rodapé', nav: 'Menu', main: 'Conteúdo', ul: 'Lista', ol: 'Lista numerada', li: 'Item', button: 'Botão', form: 'Formulário', input: 'Campo', textarea: 'Campo longo', label: 'Rótulo', article: 'Artigo', aside: 'Lateral', fieldset: 'Grupo', legend: 'Pergunta', details: 'Pergunta', summary: 'Pergunta', select: 'Lista de opções', dialog: 'Janela', span: 'Trecho', hr: 'Divisor', body: 'Página', svg: 'Desenho', iframe: 'Incorporado', figure: 'Figura' };
 const nameOf = (el) => (el.getAttribute('data-nome') ? el.getAttribute('data-nome') : el.hasAttribute('data-scene') ? 'Cena 3D' : el.hasAttribute('data-pin') ? 'Cena presa' : NAMES[el.localName] || el.localName);
 
 const over = $('#over'), selBox = $('#sel'), hoverBox = $('#hov'), dropLine = $('#drop'), tools = $('#tools');
@@ -451,6 +451,7 @@ function autoSpot(kind) {
   const end = () => { const f = home === body && [...body.children].find((c) => c.localName === 'footer'); return f ? { el: f, where: 'before' } : { el: home, where: 'inside' }; };
   if (!sel || sel === body || sel === home) return end();
   if (kind === 'section') { let t = sel; while (t.parentElement && t.parentElement !== home && t.parentElement !== body) t = t.parentElement; return { el: t, where: 'after' }; }
+  if (sel.matches('[data-ui],form')) return { el: sel, where: 'after' };
   return isBox(sel) ? { el: sel, where: 'inside' } : { el: sel, where: 'after' };
 }
 async function insertHtml(html, spot) {
@@ -458,7 +459,7 @@ async function insertHtml(html, spot) {
   await change(() => {
     const holder = S.page.doc.createElement('div'); holder.innerHTML = html; expand(holder);
     const nodes = [...holder.children]; for (const n of nodes) { place(n, spot); spot = { el: n, where: 'after' }; }
-    S.sel = nodes[nodes.length - 1];
+    const alvo = nodes.map((n) => n.querySelector('[data-foco]')).find(Boolean); alvo?.removeAttribute('data-foco'); S.sel = alvo || nodes[nodes.length - 1];
   });
   shown(S.sel)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
@@ -466,7 +467,7 @@ const rel = (p) => relative(S.page.path, p);
 const imgTag = (p) => `<img src="${rel(p)}" alt="" s="display:block;max-width:100%;height:auto">`;
 const videoTag = (p) => `<video src="${rel(p)}" controls playsinline s="display:block;width:100%"></video>`;
 const addBlock = guard(async (b, spot) => {
-  const [, , html, kind] = b; let out = typeof html === 'function' ? await html() : html;
+  const [, , html, kind] = b; let out = typeof html === 'function' ? await html(spot) : html;
   const pick = { imagem: [IMAGE, 'image/*', 'imagem'], video: [VIDEO, 'video/*', 'vídeo'], modelo: [MODEL, '.glb,.gltf', 'modelo 3D'] }[kind];
   if (pick) {
     const p = await chooseFile(...pick); if (!p) return;
@@ -474,7 +475,7 @@ const addBlock = guard(async (b, spot) => {
   }
   await insertHtml(out, spot || autoSpot(kind));
 });
-function freshIds(node) { for (const el of [node, ...node.querySelectorAll('[data-e]')]) { const old = el.getAttribute('data-e'); if (old && !el.closest('[data-bloco]')) { const id = newId(); S.styles.copy(old, id); el.setAttribute('data-e', id); S.dirtyStyles = true; } if (el.id) el.removeAttribute('id'); } return node; }
+function freshIds(node) { const novos = new Map(); for (const el of [node, ...node.querySelectorAll('[data-e]')]) { const old = el.getAttribute('data-e'); if (old && !el.closest('[data-bloco],[data-comp]')) { const id = newId(); novos.set(old, id); S.styles.copy(old, id); el.setAttribute('data-e', id); S.dirtyStyles = true; } if (el.id) el.removeAttribute('id'); } S.styles.copyStates(novos); return node; }
 const okSel = () => S.sel && S.sel.localName !== 'body' && S.page.doc.body.contains(S.sel);
 const duplicate = () => okSel() && change(() => { const c = freshIds(S.sel.cloneNode(true)); S.sel.after(c); S.sel = c; });
 const removeSel = () => okSel() && change(() => { const n = S.sel.nextElementSibling || S.sel.previousElementSibling || S.sel.parentElement; S.sel.remove(); S.sel = n?.localName === 'script' ? null : n; });
@@ -630,14 +631,16 @@ function setStyle(el, prop, value, key) {
   if (el === S.sel) for (const x of selection()) if (x !== el) putStyle(x, prop, value);
   putStyle(el, prop, value); refreshCss(); syncBar();
 }
+const styleKey = (el, id = el.getAttribute('data-e')) => (id && ask(ext.scope, el, id)) || id;
 function putStyle(el, prop, value) {
   const n = shown(el), b = bucket(); let id = el.getAttribute('data-e');
   if (!id) { id = newId(); el.setAttribute('data-e', id); n?.setAttribute('data-e', id); S.dirtyPage = true; }
   const inline = el.style?.getPropertyValue(prop);
-  if (inline) { if (b !== 'pc' && S.styles.get(id, 'pc', prop) == null) S.styles.put(id, 'pc', prop, inline); el.style.removeProperty(prop); n?.style.removeProperty(prop); if (!el.getAttribute('style')) el.removeAttribute('style'); S.dirtyPage = true; }
-  S.styles.put(id, b, prop, value); S.dirtyStyles = true;
+  const alvo = styleKey(el, id);
+  if (inline && alvo === id) { if (b !== 'pc' && S.styles.get(id, 'pc', prop) == null) S.styles.put(id, 'pc', prop, inline); el.style.removeProperty(prop); n?.style.removeProperty(prop); if (!el.getAttribute('style')) el.removeAttribute('style'); S.dirtyPage = true; }
+  S.styles.put(alvo, b, prop, value); S.dirtyStyles = true;
 }
-const found = (el, prop) => { const id = el.getAttribute('data-e'); const r = id && S.styles.lookup(id, bucket(), prop); if (r) return r; const i = el.style?.getPropertyValue(prop); return i ? { value: i, from: 'inline' } : null; };
+const found = (el, prop) => { const id = el.getAttribute('data-e'); const r = id && S.styles.lookup(styleKey(el, id), bucket(), prop); if (r) return r; const i = el.style?.getPropertyValue(prop); return i ? { value: i, from: 'inline' } : null; };
 const RAW = /^(opacity|z-index|font-weight|line-height|flex-grow|flex-shrink|order)$/;
 function styleRow(el, label, prop, type, opts) {
   const dot = h('button.dot', { type: 'button', onclick: () => { setStyle(el, prop, ''); syncRows(); } });
@@ -675,8 +678,8 @@ function stylePanel(el) {
   const sec = (name, ...kids) => { const d = h('details', { open: !S.closed.has(name), ontoggle: () => (d.open ? S.closed.delete(name) : S.closed.add(name)) }, h('summary', name), kids); return d; };
   const align = [['flex-start', 'Início'], ['center', 'Centro'], ['flex-end', 'Fim'], ['stretch', 'Esticar']];
   const bg = async () => { const p = await chooseFile(IMAGE, 'image/*', 'imagem'); if (!p) return; setStyle(el, 'background-image', `url("${relative(CSS_PATH, p)}")`); setStyle(el, 'background-size', 'cover', 'silent'); setStyle(el, 'background-position', 'center', 'silent'); syncRows(); };
-  const css = h('textarea.code', { rows: 6, spellcheck: false, placeholder: 'propriedade: valor;', 'aria-label': 'CSS livre', onchange: () => { remind(); const cur = S.styles.rules.get(el.getAttribute('data-e'))?.[bucket()] || {}, next = declarations(css.value); for (const k of Object.keys(cur)) if (!next.some(([n]) => n === k)) setStyle(el, k, '', 'silent'); next.forEach(([k, v]) => setStyle(el, k, v, 'silent')); syncRows(); } });
-  rows.push(() => { if (document.activeElement !== css) css.value = Object.entries(S.styles.rules.get(el.getAttribute('data-e'))?.[bucket()] || {}).map(([k, v]) => `${k}: ${v};`).join('\n'); });
+  const css = h('textarea.code', { rows: 6, spellcheck: false, placeholder: 'propriedade: valor;', 'aria-label': 'CSS livre', onchange: () => { remind(); const cur = S.styles.rules.get(styleKey(el))?.[bucket()] || {}, next = declarations(css.value); for (const k of Object.keys(cur)) if (!next.some(([n]) => n === k)) setStyle(el, k, '', 'silent'); next.forEach(([k, v]) => setStyle(el, k, v, 'silent')); syncRows(); } });
+  rows.push(() => { if (document.activeElement !== css) css.value = Object.entries(S.styles.rules.get(styleKey(el))?.[bucket()] || {}).map(([k, v]) => `${k}: ${v};`).join('\n'); });
   const out = [
     h('div.scope', h('span', S.hover ? 'Editando: ao passar o mouse' : `Editando: ${DEVICES[S.device][0]}`), h('small', S.hover ? 'Vale quando o mouse está em cima.' : S.device === 'pc' ? 'Vale para todos, até o tablet ou o celular mudar.' : S.device === 'tablet' ? 'Vale em telas até 1024 px.' : 'Vale em telas até 640 px.'), check('Ao passar o mouse', S.hover, (v) => { S.hover = v; renderRight(); })),
     h('div.vis', h('span', 'Mostrar em'), Object.entries(DEVICES).map(([k, [n]]) => { const own = id && S.styles.get(id, k, 'display'), hid = id ? S.styles.lookup(id, k, 'display')?.value === 'none' : false; return check(n, !hid, (v) => { const [d, hv] = [S.device, S.hover]; remind(); S.hover = false; S.device = k; const base = (v && k !== 'pc' && (S.styles.get(el.getAttribute('data-e'), 'pc', 'display') || 'revert')) || ''; if (k === 'pc' && !v) for (const o of ['tablet', 'celular']) { S.device = o; if (found(el, 'display')?.value !== 'none' && S.styles.get(el.getAttribute('data-e'), o, 'display') == null) setStyle(el, 'display', S.styles.get(el.getAttribute('data-e'), 'pc', 'display') || 'revert', 'silent'); } S.device = k; setStyle(el, 'display', v ? (own === 'none' && S.styles.lookup(id, k === 'celular' ? 'tablet' : 'pc', 'display')?.value !== 'none' ? '' : base) : 'none', 'silent'); S.device = d; S.hover = hv; renderRight(); }); })),
@@ -709,7 +712,7 @@ function contentPanel(el) {
     else out.push(...[['controls', 'Mostrar controles'], ['autoplay', 'Tocar sozinho'], ['muted', 'Sem som'], ['loop', 'Repetir']].map(([k, n]) => check(n, el.hasAttribute(k), (v) => setAttr(el, k, v))));
   }
   if (t === 'input' || t === 'textarea') out.push(A('Nome do campo', 'name'), A('Dica dentro do campo', 'placeholder'), check('Obrigatório', el.hasAttribute('required'), (v) => setAttr(el, 'required', v)));
-  if (t === 'form') out.push(A('Enviar para', 'action', 'Um site sem servidor precisa de um serviço de formulário ou mailto:.'));
+  if (t === 'form' && !el.hasAttribute('data-form')) out.push(A('Enviar para', 'action', 'Um site sem servidor precisa de um serviço de formulário ou mailto:.'));
   if (t === 'iframe') out.push(A('Endereço', 'src'));
   if (el.hasAttribute('data-scene')) out.push(...scenePanel(el));
   if (['section', 'header', 'div', 'article'].includes(t) && !el.hasAttribute('data-scene')) {
@@ -780,5 +783,5 @@ if (embedded) {
 else recall().then((handle) => { if (handle) { const b = $('#last'); b.hidden = false; b.append(` ${handle.name}`); b.addEventListener('click', () => openLast(handle)); } });
 window.__pastaviva = S;
 
-export { keys, pinAt, poseDoc, hoverEl, S, $, h, icon, button, iconBtn, toast, dialog, confirmBox, prompt, codeBox, guard, field, textIn, selectIn, check, colorIn, devicesRow, change, remind, refresh, refreshCss, renderAll, renderFrame, renderPanels, renderLeft, renderRight, renderTools, syncBar, syncRows, select, setStyle, found, bucket, setWidth, layout, shown, source, fdoc, frame, viewFrame, stage, over, boxOf, setBox, poses, pinOf, nameOf, canType, isBox, insertHtml, autoSpot, addBlock, expand, freshIds, newId, importPage, openPage, commitPage, pagesList, visiblePages, rel, chooseFile, upload, addUpload, start, openPicker, save, download, undo, redo, duplicate, removeSel, shift, copySel, paste, toggleView, openView, closeView, startText, finishText, findDrop, showDrop, dropAt, beginDrag, endDrag, newPage, editFile, deleteFile, prepare, slug, selection, jumpTo, snap, isDirty, place, rewriteCss, putStyle, hex, DEVICES, RANGES, TRIGGERS, FONTS, GOOGLE, MOTOR, MOTOR3D };
+export { styleKey, setAttr, keys, pinAt, poseDoc, hoverEl, S, $, h, icon, button, iconBtn, toast, dialog, confirmBox, prompt, codeBox, guard, field, textIn, selectIn, check, colorIn, devicesRow, change, remind, refresh, refreshCss, renderAll, renderFrame, renderPanels, renderLeft, renderRight, renderTools, syncBar, syncRows, select, setStyle, found, bucket, setWidth, layout, shown, source, fdoc, frame, viewFrame, stage, over, boxOf, setBox, poses, pinOf, nameOf, canType, isBox, insertHtml, autoSpot, addBlock, expand, freshIds, newId, importPage, openPage, commitPage, pagesList, rel, chooseFile, upload, addUpload, start, openPicker, save, download, undo, redo, duplicate, removeSel, shift, copySel, paste, toggleView, openView, closeView, startText, finishText, findDrop, showDrop, dropAt, beginDrag, endDrag, newPage, editFile, deleteFile, prepare, slug, selection, jumpTo, snap, isDirty, place, rewriteCss, putStyle, hex, DEVICES, RANGES, TRIGGERS, FONTS, GOOGLE, MOTOR, MOTOR3D, visiblePages };
 export { sceneUrl };

@@ -1,0 +1,10 @@
+[data-escondido]:not([data-fora]){opacity:.42!important;outline:2px dashed currentColor;outline-offset:-2px}
+[data-fora]{display:none!important}
+dialog[data-ui=janela]:not([data-ver]){display:none!important}
+dialog[data-ui=janela][data-ver]{display:block;position:fixed;inset:0;z-index:2147480000;height:fit-content;animation:none!important;box-shadow:0 0 0 100vmax rgba(10,12,16,.62)!important;overflow:auto;clip-path:none}
+dialog[data-ui=janela][data-ver][data-jeito=lado]{height:100vh}
+iframe{pointer-events:none}
+[data-cartoes] input,[data-ui=comparar]>[data-parte=controle]{pointer-events:none}
+[data-ui=video]>[data-parte=tocar]{pointer-events:none}
+[data-ui=menu][data-pronto] [data-parte=lista],[data-ui=submenu]>[data-parte=painel],[data-parte=trilho]{transition:none!important;scroll-behavior:auto!important}
+:is([data-parte=pontos],[data-parte=progresso]):empty::before{content:attr(data-parte);font-size:12px;opacity:.5}

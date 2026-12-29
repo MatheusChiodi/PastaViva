@@ -10,3 +10,4 @@ import './linha.js';
 import './efeitos.js';
 import './edicao/index.js';
 import './arte/index.js';
+import './interativo/index.js';

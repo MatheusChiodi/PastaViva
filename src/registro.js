@@ -63,6 +63,8 @@ export const ext = {
   tabs: [],
   /** Elementos parados na edição, em cada aparelho: (document) => função que desfaz, ou null. Roda ao selecionar e ao mudar */
   still: [],
+  /** Onde um estilo é guardado quando vale só para uma variante ou estado: (el, id) => chave ou null */
+  scope: [],
   /** Arquivos que vão junto com o site: { path, kind: 'script' | 'style', uses: 'seletor CSS', code, edit }.
       Entram só nas páginas que têm o seletor. edit é o CSS extra usado apenas durante a edição.
       Para juntar um arquivo e o que ele importa em um texto só: import code from 'site:./meu-motor.js' (ou .css). */

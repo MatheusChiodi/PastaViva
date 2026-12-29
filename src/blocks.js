@@ -11,6 +11,9 @@ const field = 'width:100%;padding-top:12px;padding-right:14px;padding-bottom:12p
 const card = (t, d) => `<div s="padding-top:28px;padding-right:28px;padding-bottom:28px;padding-left:28px;border-radius:var(--tema-raio, 14px);background-color:var(--tema-superficie, #eef3f1);color:var(--tema-texto, inherit);border-width:var(--tema-borda, 0px);border-style:solid;border-color:var(--tema-linha, transparent);box-shadow:var(--tema-sombra, none)"><h3 s="font-size:var(--tema-t3, 22px);margin-top:0px;margin-bottom:8px">${t}</h3><p s="font-size:16px;line-height:1.55;margin-top:0px;margin-bottom:0px">${d}</p></div>`;
 const scene = (c, h = 420) => `<div data-scene='${j(c)}' s="width:100%;height:${h}px" m="height:300px"></div>`;
 
+/** Peças usadas também pelos blocos de outros arquivos. */
+export const PECAS = { wrap, sec, secM, btn, h2, p, field };
+
 export const PRESETS = {
   subir: ['Subir', [{ at: 0, y: '40', o: 0 }, { at: 100, y: '0', o: 1 }]],
   descer: ['Descer', [{ at: 0, y: '-40', o: 0 }, { at: 100, y: '0', o: 1 }]],
