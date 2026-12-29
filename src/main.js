@@ -607,12 +607,16 @@ function addPanel() {
   const tile = (b) => { const mini = ask(ext.preview, b); return h('button', { type: 'button', className: mini ? 'visto' : '', draggable: true, title: 'Clique ou arraste para a página', onclick: () => addBlock(b), ondragstart: (e) => beginDrag(e, { block: b }), ondragend: endDrag }, mini || icon(b[1]), h('span', b[0])); };
   const grupos = GROUPS.map(([g, list]) => h('section.blocks', h('h3', g), h('div.grid', list.map(tile)))), extras = h('div', ext.add.map((f) => f()));
   const nada = h('p.hint', { hidden: true }, 'Nenhum bloco com esse nome.');
-  const filtra = () => { const q = achar(S.busca || ''); let n = 0; for (const s of grupos) { let v = 0; for (const b of s.querySelectorAll('.grid button')) { b.hidden = !!q && !achar(s.firstChild.textContent + ' ' + b.lastChild.textContent).includes(q); if (!b.hidden) v++; } s.hidden = !v; n += v; } extras.hidden = !!q; nada.hidden = !!n; };
+  // Sem busca, a lista mostra só o grupo escolhido nos botões; com busca, procura em todos.
+  const opcoes = ['', ...GROUPS.map(([g]) => g), 'Outros'], curto = (g) => ({ '': 'Tudo', 'Seções prontas': 'Seções', 'Efeitos de scroll': 'Scroll', '3D com three.js': '3D' }[g] || g);
+  if (!opcoes.includes(S.grupo)) S.grupo = '';
+  const chips = h('div.grupos', { role: 'group', 'aria-label': 'Tipo de bloco' }, opcoes.map((g) => h('button', { type: 'button', onclick: () => { S.grupo = g; S.busca = campo.value = ''; filtra(); $('#left .scroll')?.scrollTo(0, 0); } }, curto(g))));
+  const filtra = () => { chips.lastChild.hidden = !extras.childNodes.length; if (S.grupo === 'Outros' && chips.lastChild.hidden) S.grupo = ''; const q = achar(S.busca || ''), so = q ? '' : S.grupo; let n = 0; [...chips.children].forEach((b, i) => b.setAttribute('aria-pressed', String(!q && opcoes[i] === so))); for (const s of grupos) { let v = 0; for (const b of s.querySelectorAll('.grid button')) { b.hidden = !!q && !achar(s.firstChild.textContent + ' ' + b.lastChild.textContent).includes(q); if (!b.hidden) v++; } s.hidden = !v || (!!so && s.firstChild.textContent !== so); n += v; } topo.hidden = !!q || !!so; extras.hidden = !!q || (!!so && so !== 'Outros'); nada.hidden = !!n; };
   const campo = h('input', { type: 'text', value: S.busca || '', placeholder: 'Buscar bloco', 'aria-label': 'Buscar bloco', oninput: (e) => { S.busca = e.target.value; filtra(); } });
   const topo = h('div', ext.inicioAdd.map((f) => f()));
   // As miniaturas são caras de refazer: a cada mudança na página só o topo e o fim da aba são trocados.
-  blocosUi = { key: chaveBlocos(), topo, de: extras, nova() { topo.replaceChildren(...h('div', ext.inicioAdd.map((f) => f())).childNodes); extras.replaceChildren(...h('div', ext.add.map((f) => f())).childNodes); } };
-  filtra(); return [h('div.busca-bloco', icon('search'), campo), topo, grupos, extras, nada];
+  blocosUi = { key: chaveBlocos(), topo, de: extras, nova() { topo.replaceChildren(...h('div', ext.inicioAdd.map((f) => f())).childNodes); extras.replaceChildren(...h('div', ext.add.map((f) => f())).childNodes); filtra(); } };
+  filtra(); return [h('div.busca-bloco', icon('search'), campo), chips, topo, grupos, extras, nada];
 }
 let rows = [];
 const syncRows = () => rows.forEach((f) => f());
@@ -621,7 +625,7 @@ function renderRight() {
   const p = $('#right'), el = S.sel;
   if (!el) return keepScroll(p, h('div.head', h('strong', 'Página')), h('div.scroll', pagePanel()));
   const mine = ext.tabs.find((t) => t.id === S.right);
-  const body = [ext.right.map((f) => f(el)), mine ? mine.render(el) : [{ style: stylePanel, content: contentPanel, motion: motionPanel }[S.right](el), ext[S.right].map((f) => f(el))]];
+  const body = [ext.right.map((f) => f(el)), mine ? mine.render(el) : [{ style: stylePanel, content: contentPanel, motion: motionPanel }[S.right](el), ext[S.right].map((f) => f(el)), S.right === 'content' && avancado(el)]];
   if (p.dataset.tab !== S.right) p.replaceChildren(); p.dataset.tab = S.right;
   keepScroll(p, tabs(S.right, [['style', 'Estilo'], ['content', 'Conteúdo'], ['motion', 'Animação'], ...ext.tabs.map((t) => [t.id, t.label])], (k) => { S.right = k; renderRight(); }), h('div.scroll', body));
 }
@@ -639,7 +643,8 @@ function pagePanel() {
     ...(d.documentElement.hasAttribute('data-modelo') ? [] : [field('Título na aba', textIn(d.title, (v) => change(() => { d.title = v; }, { panels: false }))),
     field('Descrição para buscadores', h('textarea', { rows: 3, value: meta?.content || '', onchange: (e) => change(() => { let m = meta || d.head.querySelector('meta[name="description"]'); if (!m) { m = d.createElement('meta'); m.name = 'description'; d.head.append(m, '\n'); } m.content = e.target.value; }, { panels: false }) }))]),
     field('Idioma', textIn(d.documentElement.lang, (v) => change(() => { d.documentElement.lang = v; }, { panels: false }))),
-    h('div.pair', button('Estilo da página', null, () => { S.right = 'style'; select(d.body); }), button('Ver código', 'code', () => editFile(S.page.path))), ext.page.map((f) => f())];
+    ext.page.filter((f) => f.antes).map((f) => f()),
+    h('div.pair', button('Estilo da página', null, () => { S.right = 'style'; select(d.body); }), button('Ver código', 'code', () => editFile(S.page.path))), ext.page.filter((f) => !f.antes).map((f) => f())];
 }
 
 /* ---------- painel de estilo ---------- */
@@ -661,7 +666,7 @@ function putStyle(el, prop, value) {
 const found = (el, prop) => { const id = el.getAttribute('data-e'); const r = id && S.styles.lookup(styleKey(el, id), bucket(), prop); if (r) return r; const i = el.style?.getPropertyValue(prop); return i ? { value: i, from: 'inline' } : null; };
 const RAW = /^(opacity|z-index|font-weight|line-height|flex-grow|flex-shrink|order)$/;
 const DIZER = { none: 'Nenhum', normal: 'Automático', auto: 'Automático', 'max-content': 'Do conteúdo' };
-const legivel = (c, prop) => (prop === 'background-image' && c === 'none' ? 'Nenhuma' : DIZER[c] || c.replace(/-?\d+\.\d+/g, (n) => +(+n).toFixed(RAW.test(prop) ? 2 : 1)));
+const legivel = (c, prop) => (prop === 'background-image' && c === 'none' ? 'Nenhuma' : DIZER[c] || c.replace(/-?\d+\.\d+/g, (n) => +(+n).toFixed(RAW.test(prop) && !c.endsWith('px') ? 2 : 1)));
 /** Arrastar o nome para os lados muda o número, como em programas de desenho. */
 function esfregar(nome, ctl) {
   nome.classList.add('esfrega'); nome.title = 'Arraste para os lados para mudar';
@@ -712,10 +717,10 @@ function stylePanel(el) {
   const css = h('textarea.code', { rows: 6, spellcheck: false, placeholder: 'propriedade: valor;', 'aria-label': 'CSS livre', onchange: () => { remind(); const cur = S.styles.rules.get(styleKey(el))?.[bucket()] || {}, next = declarations(css.value); for (const k of Object.keys(cur)) if (!next.some(([n]) => n === k)) setStyle(el, k, '', 'silent'); next.forEach(([k, v]) => setStyle(el, k, v, 'silent')); syncRows(); } });
   rows.push(() => { if (document.activeElement !== css) css.value = Object.entries(S.styles.rules.get(styleKey(el))?.[bucket()] || {}).map(([k, v]) => `${k}: ${v};`).join('\n'); });
   const out = [
-    h('div.scope', h('span', S.hover ? 'Editando: ao passar o mouse' : `Editando: ${DEVICES[S.device][0]}`), h('small', S.hover ? 'Vale quando o mouse está em cima.' : S.device === 'pc' ? 'Vale para todos, até o tablet ou o celular mudar.' : S.device === 'tablet' ? 'Vale em telas até 1024 px.' : 'Vale em telas até 640 px.')),
+    h('div.scope', h('span', S.hover ? 'Mouse em cima' : DEVICES[S.device][0]), h('small', S.hover ? 'muda só com o mouse em cima' : S.device === 'pc' ? 'vale em todas as telas' : S.device === 'tablet' ? 'muda no tablet e no celular' : 'muda só no celular')),
     h('div.vis', h('span', 'Mostrar em'), Object.entries(DEVICES).map(([k, [n]]) => { const own = id && S.styles.get(id, k, 'display'), hid = id ? S.styles.lookup(id, k, 'display')?.value === 'none' : false; return check(n, !hid, (v) => { const [d, hv] = [S.device, S.hover]; remind(); S.hover = false; S.device = k; const base = (v && k !== 'pc' && (S.styles.get(el.getAttribute('data-e'), 'pc', 'display') || 'revert')) || ''; if (k === 'pc' && !v) for (const o of ['tablet', 'celular']) { S.device = o; if (found(el, 'display')?.value !== 'none' && S.styles.get(el.getAttribute('data-e'), o, 'display') == null) setStyle(el, 'display', S.styles.get(el.getAttribute('data-e'), 'pc', 'display') || 'revert', 'silent'); } S.device = k; setStyle(el, 'display', v ? (own === 'none' && S.styles.lookup(id, k === 'celular' ? 'tablet' : 'pc', 'display')?.value !== 'none' ? '' : base) : 'none', 'silent'); S.device = d; S.hover = hv; renderRight(); }); })),
     !['img', 'video', 'hr', 'iframe'].includes(el.localName) && !el.hasAttribute('data-scene') && sec('Texto', fontRow(el), R('Tamanho', 'font-size', 'n'), R('Peso', 'font-weight', 's', [['300', 'Leve'], ['400', 'Normal'], ['500', 'Médio'], ['600', 'Seminegrito'], ['700', 'Negrito'], ['800', 'Extra']]), R('Cor', 'color', 'c'), R('Altura da linha', 'line-height', 'n'), R('Entre letras', 'letter-spacing', 'n'), R('Alinhar', 'text-align', 'seg', [['left', 'align-left', 'Esquerda'], ['center', 'align-center', 'Centro'], ['right', 'align-right', 'Direita']])),
-    sec('Fundo', R('Cor', 'background-color', 'c'), R('Imagem ou degradê', 'background-image', 't'), button('Escolher imagem', 'image', guard(bg)), R('Ajuste', 'background-size', 's', [['cover', 'Cobrir'], ['contain', 'Caber'], ['auto', 'Original']])),
+    sec('Fundo', R('Cor', 'background-color', 'c'), R('Imagem ou degradê', 'background-image', 't'), h('div.sob', button('Escolher imagem', 'image', guard(bg))), R('Ajuste', 'background-size', 's', [['cover', 'Cobrir'], ['contain', 'Caber'], ['auto', 'Original']])),
     sec('Tamanho', R('Largura', 'width', 'n'), R('Largura máxima', 'max-width', 'n'), R('Altura', 'height', 'n'), R('Altura mínima', 'min-height', 'n'), ['img', 'video'].includes(el.localName) && R('Encaixe', 'object-fit', 's', [['cover', 'Cobrir'], ['contain', 'Caber'], ['fill', 'Esticar']]), R('O que sobra', 'overflow', 's', [['visible', 'Aparece'], ['hidden', 'Corta'], ['auto', 'Rola']])),
     sec('Espaço', h('div.modelo-caixa', h('b', 'Fora'), SIDES.map(([s, n]) => R(n, 'margin-' + s, 'n')), h('div', h('b', 'Dentro'), SIDES.map(([s, n]) => R(n, 'padding-' + s, 'n')), h('i', nameOf(el))))),
     sec('Disposição', R('Tipo', 'display', 's', [['block', 'Bloco'], ['flex', 'Em linha (flex)'], ['grid', 'Grade'], ['inline-block', 'Junto ao texto'], ['none', 'Escondido']]), R('Direção', 'flex-direction', 's', [['row', 'Lado a lado'], ['column', 'Um embaixo do outro']]), R('Colunas', 'grid-template-columns', 's', [['1fr', '1'], ['1fr 1fr', '2'], ['repeat(3, 1fr)', '3'], ['repeat(4, 1fr)', '4']]), R('Distância', 'gap', 'n'), R('Distribuir', 'justify-content', 's', [...align.slice(0, 3), ['space-between', 'Separar'], ['space-around', 'Espalhar']]), R('Alinhar itens', 'align-items', 's', align), R('Quebrar linha', 'flex-wrap', 's', [['nowrap', 'Não'], ['wrap', 'Sim']])),
@@ -752,9 +757,14 @@ function contentPanel(el) {
     out.push(h('h4', 'Prender na tela'), check('Parar aqui enquanto a pessoa rola', el.hasAttribute('data-pin'), (v) => change(() => { v ? el.setAttribute('data-pin', '150') : (el.removeAttribute('data-pin'), el.removeAttribute('data-pin-off')); })));
     if (el.hasAttribute('data-pin')) out.push(field('Por quanto tempo (% da tela)', textIn(el.getAttribute('data-pin'), (v) => setAttr(el, 'data-pin', String(Math.max(0, parseFloat(v) || 0))))), devicesRow(off, (l) => setAttr(el, 'data-pin-off', l.join(' '))));
   }
-  out.push(h('h4', 'Avançado'), t !== 'body' && field('Identificador', textIn(el.id, (v) => setAttr(el, 'id', slug(v))), 'Use em links como #identificador.'), A('Classes', 'class'));
-  if (t !== 'body') out.push(button('Editar HTML', 'code', guard(async () => { const v = await codeBox('Editar HTML', el.outerHTML, 'Aplicar'); if (v != null) await change(() => { const b = S.page.doc.createElement('div'); b.innerHTML = v; const f = b.firstElementChild; el.replaceWith(...b.childNodes); S.sel = f; }); })));
   return out;
+}
+// Para quem mexe em código: fica por último e fechado até a pessoa abrir.
+function avancado(el) {
+  const t = el.localName, A = (label, name) => field(label, textIn(el.getAttribute(name), (v) => setAttr(el, name, v)));
+  const d = h('details', { open: !!S.avancado, ontoggle: () => { S.avancado = d.open; } }, h('summary', 'Avançado'), t !== 'body' && field('Identificador', textIn(el.id, (v) => setAttr(el, 'id', slug(v))), 'Use em links como #identificador.'), A('Classes', 'class'),
+    t !== 'body' && button('Editar HTML', 'code', guard(async () => { const v = await codeBox('Editar HTML', el.outerHTML, 'Aplicar'); if (v != null) await change(() => { const b = S.page.doc.createElement('div'); b.innerHTML = v; const f = b.firstElementChild; el.replaceWith(...b.childNodes); S.sel = f; }); })));
+  return d;
 }
 const devicesRow = (off, set) => h('div.vis', h('span', 'Funciona em'), Object.entries(DEVICES).map(([k, [n]]) => check(n, !off.includes(k), (v) => { off = v ? off.filter((x) => x !== k) : [...off, k]; set(off); })));
 const RANGES = [['entrada', 'Enquanto entra na tela'], ['passagem', 'Do começo ao fim da passagem'], ['saida', 'Enquanto sai da tela'], ['pagina', 'Página inteira']];
