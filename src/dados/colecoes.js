@@ -46,11 +46,12 @@ function escrever(col) {
 const passos = new Map(); let ultima = '', quando = 0;
 const historia = (id) => passos.get(id) || passos.set(id, { antes: [], depois: [] }).get(id);
 const foto = (col) => JSON.stringify(col);
-let espera, ouvintes = new Set();
+let espera = null, ouvintes = new Set();
 export const aoMudar = (f) => { ouvintes.add(f); return () => ouvintes.delete(f); };
 function avisar() {
   syncBar(); ouvintes.forEach((f) => f()); clearTimeout(espera);
-  espera = setTimeout(async () => { if (!S.page) return; gerar(); syncBar(); await refresh(); if (S.left === 'dados') renderLeft(); renderRight(); }, 260);
+  // Ao salvar, as páginas já são refeitas: refazer de novo depois deixaria o site como não salvo.
+  espera = setTimeout(async () => { espera = null; if (!S.page) return; gerar(); syncBar(); await refresh(); if (S.left === 'dados') renderLeft(); renderRight(); }, 260);
 }
 /** Altera uma coleção. key junta mudanças seguidas do mesmo campo em um passo só. */
 export function mudar(col, fn, key) {
@@ -105,13 +106,15 @@ export const colDaPagina = (doc) => { const id = doc?.documentElement.getAttribu
 const contexto = (path, extra) => ({ caminho: path, colecoes: new Map(colecoes().map((c) => [c.id, c])), ...extra });
 
 const marcaDe = (p) => S.folder.textNow(p)?.slice(0, 600).match(/<html[^>]*\sdata-gerada="([\w-]+)"/)?.[1];
-const geradas = (id) => S.folder.list(/\.html$/i).filter((p) => { const m = marcaDe(p); return m && (!id || m === id); });
+const TRADUZIDA = /<html[^>]*\sdata-pv-idioma=/i, traduzida = (p) => TRADUZIDA.test((S.folder.textNow(p) || '').slice(0, 600));
+/** As cópias em pastaviva/ e as traduções não são daqui: quem cuida delas é o histórico e src/site/. */
+const geradas = (id) => S.folder.list(/\.html$/i).filter((p) => { if (p.startsWith('pastaviva/') || traduzida(p)) return false; const m = marcaDe(p); return m && (!id || m === id); });
 const TRANSICAO = '<style id="pastaviva-transicao">@view-transition{navigation:auto}</style>';
 const comTransicao = (doc) => doc.head.insertAdjacentHTML('beforeend', TRANSICAO);
 
-/** Uma página gravada: listas completas, com o molde guardado ao lado. */
-function completar(p, texto) {
-  const pg = new Page(p, texto); if (!pg.doc.querySelector('[data-lista]')) return texto;
+/** Uma página gravada: listas completas, com o molde guardado ao lado. Quem grava uma página que passou por Page precisa chamar isto. */
+export function completar(p, texto) {
+  const pg = new Page(p, texto), gerada = pg.doc.documentElement.hasAttribute('data-gerada'); if (gerada) { comTransicao(pg.doc); return pg.html(); } if (!pg.doc.querySelector('[data-lista]')) return texto;
   const col = colDaPagina(pg.doc), item = col && itemVisto(col); pg.syncHead();
   preencher(pg.doc.documentElement, item ? { col, item } : null, contexto(p, { modo: 'arquivo', guardar: true, semItem: true }));
   if ([...pg.doc.querySelectorAll('[data-lista]')].some((l) => colecao(json(l, 'data-lista').colecao)?.pagina)) comTransicao(pg.doc);
@@ -137,11 +140,11 @@ export function gerar() {
     }
   }
   for (const p of geradas()) if (!devem.has(p)) { S.folder.setAside(p); n++; }
-  for (const p of pagesList()) { if (devem.has(p) || (p === S.page?.path && S.dirtyPage)) continue; const t = S.folder.textNow(p); if (t && /data-(lista|molde)\b/.test(t)) { const novo = completar(p, t); if (novo !== t && S.folder.setText(p, novo)) n++; } }
+  for (const p of pagesList()) { if (devem.has(p) || traduzida(p) || (p === S.page?.path && S.dirtyPage)) continue; const t = S.folder.textNow(p); if (t && /data-(lista|molde)\b/.test(t)) { const novo = completar(p, t); if (novo !== t && S.folder.setText(p, novo)) n++; } }
   return n;
 }
 
-ext.save.push(() => { gerar(); });
+ext.save.push(async () => { const pendente = espera != null; clearTimeout(espera); espera = null; gerar(); if (pendente && S.page) { await refresh(); if (S.left === 'dados') renderLeft(); renderRight(); } });
 ext.read.push(recolher);
 ext.hidden.push((p) => !!marcaDe(p));
 // Abrir a página de um item abre o molde, já mostrando aquele item.

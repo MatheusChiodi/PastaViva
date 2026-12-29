@@ -47,7 +47,7 @@ export default ({ test, ok, openSite, F, V, css, block, read, shots }) => {
     await p.click('text=Visualizar'); await V(p).locator('#ima').waitFor(); await p.waitForTimeout(900);
     ok('letreiro repete o conteúdo', (await V(p).locator('#letreiro > span > span').count()) > 2);
     await V(p).locator('#embaralhar').scrollIntoViewIfNeeded(); await p.waitForTimeout(900); ok('letras terminam certas', (await V(p).locator('#embaralhar').innerText()) === 'Decifrar isto');
-    await V(p).locator('#luz').hover({ position: { x: 50, y: 50 } }); await p.waitForTimeout(500); ok('luz acende', (await css(V(p).locator('#luz > span'), 'opacity')) === '1');
+    await V(p).locator('#luz').hover({ position: { x: 50, y: 50 } }); for (let i = 0; i < 12 && (await css(V(p).locator('#luz > span'), 'opacity')) !== '1'; i++) await p.waitForTimeout(250); ok('luz acende', (await css(V(p).locator('#luz > span'), 'opacity')) === '1');
     await V(p).locator('#fundo').evaluate((e) => e.scrollIntoView({ block: 'center' })); for (let i = 0; i < 30 && (await css(V(p).locator('body'), 'background-color')) !== 'rgb(255, 0, 0)'; i++) await p.waitForTimeout(200); ok('fundo da página troca', (await css(V(p).locator('body'), 'background-color')) === 'rgb(255, 0, 0)', await css(V(p).locator('body'), 'background-color'));
   });
 };

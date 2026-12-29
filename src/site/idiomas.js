@@ -5,7 +5,8 @@ import { Page } from '../page.js';
 import { ext } from '../registro.js';
 import { mapRefs } from '../edicao/enderecos.js';
 import { relative } from '../fs.js';
-import { site, tipoDe } from './dados.js';
+import { completar } from '../dados/colecoes.js';
+import { site, tipoDe, cheia } from './dados.js';
 
 export const IDIOMAS = [['pt-BR', 'Português'], ['en', 'English'], ['es', 'Español'], ['fr', 'Français'], ['de', 'Deutsch'], ['it', 'Italiano'], ['ja', '日本語'], ['zh', '中文'], ['ko', '한국어'], ['ru', 'Русский'], ['ar', 'العربية'], ['nl', 'Nederlands'], ['pl', 'Polski'], ['tr', 'Türkçe'], ['hi', 'हिन्दी'], ['uk', 'Українська']];
 const NOMES = Object.fromEntries(IDIOMAS), RTL = /^(ar|he|fa|ur)/;
@@ -37,11 +38,11 @@ export function textos(doc) {
   anda(doc.body); return out;
 }
 /** Textos do site inteiro, sem repetir. */
-export function todosOsTextos(paginas) { const s = new Set(); for (const [, pg] of paginas) if (tipoDe(pg) === 'pagina') for (const x of textos(pg.doc)) s.add(x.t); return [...s]; }
+export function todosOsTextos(paginas) { const s = new Set(); for (const [p, pg] of paginas) if (tipoDe(pg) === 'pagina') { const { doc } = cheia(p, pg); if (doc !== pg.doc) doc.querySelectorAll('[data-item] + template[data-molde]').forEach((t) => t.remove()); for (const x of textos(doc)) s.add(x.t); } return [...s]; }
 
 /** Versão da página em outro idioma, como Page nova. */
 export function traduzir(p, pg, c, tem) {
-  const para = `${c}/${p}`, d = dicionario(c), nova = new Page(para, mapRefs(p, pg.html(), (q) => (tem.has(q) ? `${c}/${q}` : q), para)), r = nova.doc.documentElement;
+  const para = `${c}/${p}`, d = dicionario(c), nova = new Page(para, mapRefs(p, completar(p, pg.html()), (q) => (tem.has(q) ? `${c}/${q}` : q), para), { cru: true }), r = nova.doc.documentElement;
   r.setAttribute('data-pv-idioma', c); r.setAttribute('data-pv-de', p); r.lang = c; if (RTL.test(c)) r.dir = 'rtl'; else r.removeAttribute('dir');
   nova.doc.head.querySelector('link[rel="canonical"]')?.remove();
   for (const x of textos(nova.doc)) if (d[x.t]) x.set(d[x.t]);

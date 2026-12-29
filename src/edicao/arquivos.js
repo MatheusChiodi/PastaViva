@@ -42,7 +42,7 @@ const rename = guard(async (p) => {
   const to = v.split('/').map(slug).filter((x) => x && x !== '.' && x !== '..').join('/').replace(new RegExp(ex.replace('.', '\\.') + '$', 'i'), '') + ex;
   if (to === p || to === ex) return null;
   if (own(to)) { toast('A pasta pastaviva é reservada para o editor.', true); return null; }
-  if (S.folder.has(to)) { toast(`Já existe um arquivo ${to}.`, true); return null; }
+  const igual = S.folder.parecido(to); if (igual && igual !== p) { toast(`Já existe um arquivo ${igual}.`, true); return null; }
   const js = await inScripts(p); settle(); const current = S.page.path, changed = await moveFile(S.folder, p, to);
   await reopen(current === p ? to : current);
   toast(`Renomeado para ${to}${changed.length ? `. Links corrigidos em ${changed.length} arquivo${changed.length > 1 ? 's' : ''}` : ''}.${js.length ? ` ${js[0]} também cita o nome antigo e precisa de revisão.` : ''}`, js.length > 0);

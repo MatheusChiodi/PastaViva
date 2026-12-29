@@ -26,8 +26,8 @@ function produtos(doc, p) {
   }
   return out;
 }
-function dados(doc, p) {
-  const s = site(), g = produtos(doc, p), n = s.negocio;
+function dados(lida, p) {
+  const s = site(), g = produtos(lida, p), n = s.negocio;
   if (p === 'index.html') {
     if (s.endereco) g.unshift({ '@type': 'WebSite', name: nomeDoSite(), url: urlDe(p) });
     if (n.tipo) g.unshift({ '@type': n.tipo, name: nomeDoSite(), ...(s.endereco && { url: urlDe(p) }), ...(n.telefone && { telephone: n.telefone }), ...(n.rua && { address: { '@type': 'PostalAddress', streetAddress: n.rua, addressLocality: n.cidade || undefined } }), ...(n.horario && { openingHours: n.horario }), ...(n.redes && { sameAs: n.redes.split(/[\s,]+/).filter((x) => /^https?:/.test(x)) }), ...(s.imagem && s.endereco && { image: urlDe(s.imagem) }) });
@@ -35,8 +35,8 @@ function dados(doc, p) {
   return g.length ? { '@context': 'https://schema.org', '@graph': g } : null;
 }
 
-/** Refaz as marcas geradas de uma página. versoes: [[idioma, caminho]] da mesma página em cada língua. */
-export function arrumar(pg, p, folder, { scripts = [], versoes = [], base } = {}) {
+/** Refaz as marcas geradas de uma página. versoes: [[idioma, caminho]] da mesma página em cada língua. lida: a página com as listas preenchidas. */
+export function arrumar(pg, p, folder, { scripts = [], versoes = [], base, lida = pg.doc } = {}) {
   const { doc } = pg, s = site(), head = doc.head; limpar(doc);
   if ((base || scripts.length) && !head.querySelector('meta[charset],meta[http-equiv="content-type" i]')) { const m = doc.createElement('meta'); m.setAttribute('charset', 'utf-8'); head.prepend(m, '\n'); }
   const add = (tag, at, texto) => { const n = doc.createElement(tag); for (const [k, v] of Object.entries(at)) n.setAttribute(k, v); if (texto) n.textContent = texto; n.setAttribute('data-pv', ''); head.append(n, '\n'); };
@@ -57,7 +57,7 @@ export function arrumar(pg, p, folder, { scripts = [], versoes = [], base } = {}
         if (versoes.length > 1) { for (const [l, q] of versoes) add('link', { rel: 'alternate', hreflang: l, href: urlDe(q) }); add('link', { rel: 'alternate', hreflang: 'x-default', href: urlDe(versoes[0][1]) }); }
       }
       if (p === 'index.html') meta('google-site-verification', s.verificacao, 'name');
-      const d = dados(doc, p); if (d) add('script', { type: 'application/ld+json' }, JSON.stringify(d).replace(/</g, '\\u003c'));
+      const d = dados(lida, p); if (d) add('script', { type: 'application/ld+json' }, JSON.stringify(d).replace(/</g, '\\u003c'));
     }
   }
   for (const f of scripts) add('script', { defer: '', charset: 'utf-8', src: relative(p, f) });

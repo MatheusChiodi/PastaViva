@@ -62,6 +62,8 @@ export class Folder {
   }
 
   async scan() {
+    // Só some do editor o que já estava no disco antes: um arquivo gravado durante a leitura ainda não foi visto.
+    const antes = new Set([...this.files].filter(([, e]) => e.handle && !e.dirty).map(([p]) => p));
     const seen = new Set(); let count = 0, fresh = false;
     const walk = async (dir, prefix) => {
       for await (const [name, h] of dir.entries()) {
@@ -74,7 +76,7 @@ export class Folder {
       }
     };
     await walk(this.handle, '');
-    for (const [p, e] of this.files) if (!seen.has(p) && !e.dirty) { this.files.delete(p); fresh = true; }
+    for (const [p, e] of this.files) if (antes.has(p) && !seen.has(p) && !e.dirty) { this.files.delete(p); fresh = true; }
     return fresh;
   }
   async loadTexts() {
@@ -112,7 +114,9 @@ export class Folder {
   back(p) { const e = this.gone.get(p); if (!e) return {}; this.gone.delete(p); return { handle: e.handle, mtime: e.mtime, disco: e.disco }; }
   setBlob(p, blob) { const e = this.files.get(p) || this.back(p); delete e.text; this.files.set(p, Object.assign(e, { blob, dirty: true })); this.forget(p); }
   forget(p) { for (const k of ['b:' + p, 'd:' + p]) { const u = this.urls.get(k); if (u?.startsWith('blob:')) URL.revokeObjectURL(u); this.urls.delete(k); } }
-  unused(p) { const m = p.match(/^(.*?)(\.[^./]*)?$/); let out = p, i = 2; while (this.has(out)) out = `${m[1]}-${i++}${m[2] || ''}`; return out; }
+  /** Arquivo com o mesmo nome, sem diferenciar maiúsculas: no Windows e no Mac, Foto.png e foto.png são o mesmo arquivo. */
+  parecido(p) { if (this.has(p)) return p; const n = p.toLowerCase(); for (const k of this.files.keys()) if (k.toLowerCase() === n) return k; return null; }
+  unused(p) { const m = p.match(/^(.*?)(\.[^./]*)?$/); let out = p, i = 2; while (this.parecido(out)) out = `${m[1]}-${i++}${m[2] || ''}`; return out; }
 
   /** Endereço utilizável no navegador: blob para edição, data para visualização isolada. */
   async url(p, kind = 'b') {
@@ -148,7 +152,7 @@ export class Folder {
     return d;
   }
   async write(p) {
-    const e = this.files.get(p);
+    const e = this.files.get(p), { text, blob } = e;
     if (this.handle) {
       // Guarda uma cópia do arquivo original na primeira gravação.
       if (e.handle && !p.startsWith('pastaviva/') && !this.has('pastaviva/originais/' + p)) {
@@ -158,13 +162,14 @@ export class Folder {
       }
       // Pega o arquivo de novo pelo nome: outro programa pode tê-lo apagado ou recriado.
       e.handle = await (await this.dirHandle(dirname(p), true)).getFileHandle(basename(p), { create: true });
-      const data = e.text ?? e.blob, w = await e.handle.createWritable();
+      const data = text ?? blob, w = await e.handle.createWritable();
       // O arquivo antigo só é trocado no close(). Se algo falhar antes, ele continua inteiro.
       try { await w.write(data); await w.close(); } catch (x) { await w.abort?.().catch(() => {}); throw x; }
       if ((await e.handle.getFile()).size !== (data instanceof Blob ? data.size : new Blob([data]).size)) throw new Error('o arquivo gravado ficou incompleto');
-      e.mtime = (await e.handle.getFile()).lastModified; e.disco = e.text;
+      e.mtime = (await e.handle.getFile()).lastModified; e.disco = text;
     }
-    e.dirty = false;
+    // O que mudou enquanto gravava continua como não salvo.
+    e.dirty = e.text !== text || e.blob !== blob;
   }
   /** Apaga do disco. Use só depois de copiar para a lixeira. */
   async erase(p) { await (await this.dirHandle(dirname(p), false)).removeEntry(basename(p)); }

@@ -7,6 +7,8 @@ import { ext } from './registro.js';
 import { PAPEIS, lerTema, temTema, separarFontes } from './temas.js';
 import { galeria } from './movimentos.js';
 import './modulos.js';
+import { mapRefs } from './edicao/enderecos.js';
+import { expandir } from './pacote.js';
 import { Versions, writeAll, adopt } from './edicao/versoes.js';
 import icons from 'virtual:icons';
 
@@ -94,14 +96,7 @@ async function start(folder) {
 const pagesList = () => S.folder.list(/\.html?$/i).filter((p) => !p.startsWith('pastaviva/'));
 const visiblePages = () => pagesList().filter((p) => !ext.hidden.some((f) => f(p)));
 /** Transforma os atalhos s, t, m, h dos modelos em estilos do editor. */
-function expand(root) {
-  const keys = { s: 'pc', t: 'tablet', m: 'celular', h: 'hover' };
-  for (const el of root.querySelectorAll('[s],[t],[m],[h]')) {
-    const id = newId(); el.setAttribute('data-e', id);
-    for (const [a, b] of Object.entries(keys)) { if (!el.hasAttribute(a)) continue; for (const [k, v] of declarations(el.getAttribute(a))) S.styles.put(id, b, k, v); el.removeAttribute(a); }
-  }
-  S.dirtyStyles = true;
-}
+const expand = (root) => { expandir(root, S.styles); S.dirtyStyles = true; };
 const newId = () => { let id; do id = Math.random().toString(36).slice(2, 8); while (S.styles.rules.has(id)); return id; };
 function importPage(path, html) {
   const p = new Page(path, html); expand(p.doc); if (temTema(S.styles)) p.doc.documentElement.setAttribute('data-tema', ''); p.syncHead(); S.folder.setText(path, p.html());
@@ -148,12 +143,12 @@ const save = guard(async () => {
 });
 const download = guard(async () => {
   await prepare();
-  if (S.dirtyStyles) S.folder.setText(CSS_PATH, S.styles.text());
+  if (S.dirtyStyles) { S.folder.setText(CSS_PATH, S.styles.text()); S.dirtyStyles = false; }
   for (const [file, code] of siteFiles(pagesList().map((p) => S.folder.textNow(p) || ''))) if ((file === LETRAS_PATH || !S.folder.has(file)) && pagesList().some((p) => S.folder.textNow(p)?.includes(file))) S.folder.setText(file, code);
-  const url = URL.createObjectURL(await S.folder.zip());
+  const foi = S.folder.dirty().map((p) => { const e = S.folder.files.get(p); return [e, e.text, e.blob]; }), url = URL.createObjectURL(await S.folder.zip());
   h('a', { href: url, download: `${S.folder.name}.zip` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
-  if (!S.folder.handle) { for (const p of S.folder.dirty()) S.folder.files.get(p).dirty = false; S.dirtyStyles = false; S.versions.after({ tipo: 'salvo' }).catch(console.warn); }
+  if (!S.folder.handle) { for (const [e, t, b] of foi) if (e.text === t && e.blob === b) e.dirty = false; S.versions.after({ tipo: 'salvo' }).catch(console.warn); }
   toast('ZIP do site baixado'); syncBar();
 });
 
@@ -484,8 +479,10 @@ const duplicate = () => okSel() && change(() => { const c = freshIds(S.sel.clone
 const removeSel = () => okSel() && change(() => { const n = S.sel.nextElementSibling || S.sel.previousElementSibling || S.sel.parentElement; S.sel.remove(); S.sel = n?.localName === 'script' ? null : n; });
 const shift = (d) => { const el = S.sel, o = el && (d < 0 ? el.previousElementSibling : el.nextElementSibling); if (o && o.localName !== 'script') change(() => o[d < 0 ? 'before' : 'after'](el)); };
 let clip = null;
-const copySel = () => { if (okSel()) { clip = S.sel.cloneNode(true); toast('Copiado'); } };
-const paste = () => clip && change(() => { const n = freshIds(S.page.doc.importNode(clip, true)); place(n, S.sel ? (S.sel.localName === 'body' ? { el: S.sel, where: 'inside' } : { el: S.sel, where: 'after' }) : autoSpot()); S.sel = n; });
+const copySel = () => { if (okSel()) { clip = { no: S.sel.cloneNode(true), de: S.page.path }; toast('Copiado'); } };
+/** Colado em uma página de outra pasta, o trecho leva os endereços de imagens e links corrigidos. */
+function colado() { if (dirname(clip.de) === dirname(S.page.path)) return clip.no; const t = document.createElement('template'); t.innerHTML = mapRefs(clip.de, clip.no.outerHTML, (p) => p, S.page.path); return t.content.firstElementChild; }
+const paste = () => clip && change(() => { const n = freshIds(S.page.doc.importNode(colado(), true)); place(n, S.sel ? (S.sel.localName === 'body' ? { el: S.sel, where: 'inside' } : { el: S.sel, where: 'after' }) : autoSpot()); S.sel = n; });
 
 function keys(e) {
   if (!S.page || document.querySelector('dialog[open]')) return;
