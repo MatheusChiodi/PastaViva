@@ -59,7 +59,8 @@ const chip = (t, on, f, marca) => h('button.chip', { type: 'button', 'aria-press
 let ultimo = null;
 ext.right.push((el) => {
   if (S.right !== 'style' || el.localName === 'body') return null; const c = comp(el), base = c || el; if (E.raiz !== base) { E.raiz = base; E.estado = ''; E.so = true; } if (ultimo !== el) { ultimo = el; }
-  const { r, v } = quem(el), alvo = E.estado ? r : c && E.inteiro ? c : el, por = (s) => { E.estado = s; if (s) S.hover = false; if (s) garantirId(quem(el).r); poses(); renderRight(); };
+  const { r, v } = quem(el), alvo = E.estado ? r : c && E.inteiro ? c : el, // Fora de componentes, “mouse em cima” é o estilo de sempre do elemento, o mesmo que os blocos prontos já trazem.
+    por = (s) => { S.hover = !c && s === 'mouse'; E.estado = S.hover ? '' : s; if (E.estado) garantirId(quem(el).r); poses(); renderRight(); };
   const out = [];
   if (c) {
     const vs = variantes(c), atual = c.getAttribute('data-variante') || '', qtd = instancias(c.getAttribute('data-comp')).length, por2 = (x) => change(() => { x ? c.setAttribute('data-variante', x) : c.removeAttribute('data-variante'); E.so = true; });
@@ -68,8 +69,8 @@ ext.right.push((el) => {
       atual && check(`Mudar só a variante ${atual}`, E.so, (x) => { E.so = x; poses(); renderRight(); }));
   }
   const nomes = estadosDe(alvo);
-  out.push(h('div.chips', { role: 'group', 'aria-label': 'Estado' }, chip('Normal', !E.estado, () => por('')), PSEUDO.map(([k, n]) => chip(n, E.estado === k, () => por(k), temEstilo(r, v, k))), nomes.map((n) => chip(n[0].toUpperCase() + n.slice(1), E.estado === n, () => por(n), temEstilo(r, v, n))), iconBtn('Novo estado', 'plus', guard(async () => { const n = limpo((await prompt('Novo estado', 'Nome', 'selecionado', 'Criar estado')) || ''); if (n) por(n); }))),
-    E.estado && h('p.hint', PSEUDO.some(([k]) => k === E.estado) ? 'O que você mudar agora aparece só neste momento.' : `O que você mudar agora aparece quando a lógica ligar o estado “${E.estado}”.`),
+  out.push(h('div.chips', { role: 'group', 'aria-label': 'Estado' }, chip('Normal', !E.estado && !S.hover, () => por('')), PSEUDO.map(([k, n]) => chip(n, E.estado === k || (k === 'mouse' && S.hover), () => por(k), temEstilo(r, v, k) || (k === 'mouse' && !!Object.keys(S.styles.rules.get(el.getAttribute('data-e'))?.hover || {}).length))), nomes.map((n) => chip(n[0].toUpperCase() + n.slice(1), E.estado === n, () => por(n), temEstilo(r, v, n))), iconBtn('Novo estado', 'plus', guard(async () => { const n = limpo((await prompt('Novo estado', 'Nome', 'selecionado', 'Criar estado')) || ''); if (n) por(n); }))),
+    (E.estado || S.hover) && h('p.hint', S.hover || PSEUDO.some(([k]) => k === E.estado) ? 'O que você mudar agora aparece só neste momento.' : `O que você mudar agora aparece quando a lógica ligar o estado “${E.estado}”.`),
     c && c !== el && (E.estado || E.inteiro) && check('Reagir ao componente inteiro', E.inteiro || !!v, (x) => { E.inteiro = x; poses(); renderRight(); }));
   if (E.estado && !S.styles.lookup(el.getAttribute('data-e') || '', 'pc', 'transition')) out.push(button('Deixar a troca suave', null, () => { const s = E.estado; change(() => { S.styles.put(garantirId(el), 'pc', 'transition', 'all 0.25s'); S.dirtyStyles = true; }); E.estado = s; }));
   if (c) out.push(h('div.pair', button('Igualar cópias', null, () => igualar(c), '', { title: 'Passa a estrutura deste para os outros, sem trocar textos e fotos' }), button('Soltar', 'unlink', () => soltar(c), '', { title: 'Este deixa de seguir o componente' })));

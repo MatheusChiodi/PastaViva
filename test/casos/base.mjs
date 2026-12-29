@@ -1,5 +1,6 @@
 // Funções principais do editor.
 export default ({ F, V, css, row, setRow, read, block, openSite, ok, test, site, PNG, shots, url, browser, createServer, readFile, mkdir }) => {
+  const salvar = async (p) => { await p.keyboard.press('Control+s'); await p.waitForTimeout(100); await p.waitForFunction(() => !__pastaviva.saving && document.querySelector('#bar .primary').disabled); };
 test('pasta', async (p) => {
   await openSite(p); const h1 = F(p).locator('h1');
   ok('usa o CSS da pasta', (await css(h1, 'font-size')) === '50px');
@@ -16,7 +17,7 @@ test('pasta', async (p) => {
   await F(p).locator('p').click(); await p.locator('#tools [title=Remover]').click(); await p.waitForTimeout(150); ok('removeu', (await F(p).locator('p').count()) === 0);
   await p.keyboard.press('Control+z'); await p.waitForTimeout(400); ok('desfez', (await F(p).locator('p').count()) === 1);
   await F(p).locator('p').click(); await p.locator('#tools [title=Duplicar]').click(); await p.waitForTimeout(150); ok('duplicou', (await F(p).locator('p').count()) === 2);
-  await p.keyboard.press('Control+s'); await p.waitForTimeout(600);
+  await salvar(p);
   const html = await read(p, 'index.html'), st = await read(p, 'pastaviva/estilos.css');
   ok('gravou o HTML', html.includes('Bom dia') && html.includes('pastaviva/estilos.css') && html.includes('src="img/a.png"') && !/data-eid|blob:|contenteditable/.test(html), html);
   ok('gravou os estilos', /max-width: 640px[\s\S]*font-size: 30px/.test(st), st);
@@ -26,7 +27,7 @@ test('pasta', async (p) => {
   await V(p).locator('a').click(); await V(p).locator('text=Dois').waitFor(); ok('links navegam entre páginas', true);
   await p.click('text=Voltar a editar'); ok('abriu a outra página', (await p.locator('#bar select').inputValue()) === 'sub/dois.html');
   await p.evaluate(() => disk.write('sub/dois.html', '<h1>De fora</h1>')); await F(p).locator('text=De fora').waitFor({ timeout: 7000 }); ok('percebe mudança externa', true);
-  await F(p).locator('h1').click(); await setRow(p, 'Texto', 'Tamanho', '20'); await p.keyboard.press('Control+s'); await p.waitForTimeout(500);
+  await F(p).locator('h1').click(); await setRow(p, 'Texto', 'Tamanho', '20'); await salvar(p);
   ok('caminho relativo em subpasta', (await read(p, 'sub/dois.html')).includes('../pastaviva/estilos.css'));
   await p.reload(); ok('lembra a última pasta', await p.locator('#last').isVisible().catch(() => false) || (await p.waitForSelector('#last:not([hidden])', { timeout: 2000 }), true));
 });
@@ -37,7 +38,7 @@ test('animacao', async (p) => {
   ok('cena 3D na edição', (await F(p).locator('canvas').count()) === 1);
   await F(p).locator('h2').first().click(); await p.click('#right >> text=Animação'); await p.locator('.amostra[value=subir]').click(); await p.waitForTimeout(200);
   await p.locator('.motion .field', { hasText: 'Movimento' }).locator('select').selectOption('esquerda'); await p.waitForTimeout(200);
-  await p.keyboard.press('Control+s'); await p.waitForTimeout(700);
+  await salvar(p);
   const html = await read(p, 'index.html');
   ok('gravou animação e motores', html.includes('data-motion') && html.includes('pastaviva/motor.js') && html.includes('pastaviva/motor-3d.js') && (await read(p, 'pastaviva/motor-3d.js')).length > 3e5);
   // O site salvo, servido como site de verdade.
@@ -73,7 +74,7 @@ test('blocos', async (p) => {
   for (const n of names.filter((x) => !skip.includes(x) && !three.includes(x))) { const b = await F(p).locator('body *').count(); await block(p, n).click(); await p.waitForTimeout(120); ok('bloco ' + n, (await F(p).locator('body *').count()) > b); }
   const up = async (n, name, type, data) => { const c = p.waitForEvent('filechooser'); await block(p, n).click(); await (await c).setFiles({ name, mimeType: type, buffer: Buffer.from(data, 'base64') }); await p.waitForTimeout(400); };
   await up('Imagem', 'Minha Foto É.png', 'image/png', PNG); ok('imagem enviada aparece', await F(p).locator('img[alt=""]').last().evaluate((i) => i.naturalWidth === 1));
-  await p.keyboard.press('Control+s'); await p.waitForTimeout(500); ok('imagem gravada na pasta', (await read(p, 'imagens/minha-foto-e.png'))?.length > 20 && (await read(p, 'index.html')).includes('src="imagens/minha-foto-e.png"'));
+  await salvar(p); ok('imagem gravada na pasta', (await read(p, 'imagens/minha-foto-e.png'))?.length > 20 && (await read(p, 'index.html')).includes('src="imagens/minha-foto-e.png"'));
 });
 test('cenas', async (p) => {
   await openSite(p, {}); await p.setViewportSize({ width: 900, height: 480 });
