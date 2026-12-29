@@ -1,0 +1,33 @@
+// Encontra e troca endereços de arquivos no código das páginas e dos estilos, sem mexer no resto do texto.
+import { resolve, relative } from '../fs.js';
+
+/** fn recebe o caminho dentro da pasta e devolve o novo, ou o mesmo. `to` é o lugar do arquivo depois da troca. */
+export function mapRefs(from, text, fn, to = from) {
+  const url = (u) => {
+    const raw = u.replace(/&amp;/g, '&'), p = resolve(from, raw); if (!p) return u;
+    const next = fn(p); if (next == null || (next === p && to === from)) return u;
+    const tail = raw.trim().match(/^[^?#]*([?#].*)?$/)?.[1] || '';
+    return (raw.trim().startsWith('/') ? '/' + next.split('/').map(encodeURIComponent).join('/') : relative(to, next)) + tail.replace(/&/g, '&amp;');
+  };
+  const css = (t) => t.replace(/url\(\s*(&quot;|["']?)((?:(?!&quot;)[^"')])*)\1\s*\)/gi, (all, q, u) => { const n = url(u); return n === u ? all : `url(${q}${n}${q})`; })
+    .replace(/(@import\s+)(["'])([^"']+)\2/gi, (all, a, q, u) => `${a}${q}${url(u)}${q}`);
+  if (/\.css$/i.test(from)) return css(text);
+  return css(text)
+    .replace(/(\s(?:src|href|poster|data|action)\s*=\s*)(["'])([\s\S]*?)\2/gi, (all, a, q, u) => `${a}${q}${url(u)}${q}`)
+    .replace(/(\ssrcset\s*=\s*)(["'])([\s\S]*?)\2/gi, (all, a, q, v) => `${a}${q}${v.split(/(,\s+)/).map((s, i) => (i % 2 ? s : s.replace(/^\s*\S+/, (u) => { const w = u.match(/^\s*/)[0]; return w + url(u.trim()); }))).join('')}${q}`)
+    .replace(/((?:"|&quot;)(?:model|map)(?:"|&quot;)\s*:\s*("|&quot;))((?:(?!&quot;)[^"])+)/g, (all, a, q, u) => a + url(u));
+}
+export function refsIn(path, text) { const out = new Set(); mapRefs(path, text, (p) => { out.add(p); return p; }); return out; }
+
+/** Troca o lugar de um arquivo e conserta quem aponta para ele. Devolve os arquivos alterados. */
+export async function moveFile(folder, from, to) {
+  const changed = [], fix = (p) => (p === from ? to : folder.has(p) ? p : null);
+  for (const p of folder.list(/\.(html?|css)$/i)) {
+    if (p.startsWith('pastaviva/originais/')) continue;
+    const t = await folder.text(p), n = p === from ? mapRefs(p, t, fix, to) : mapRefs(p, t, fix);
+    if (p === from) { folder.setText(to, n); continue; }
+    if (n !== t) { folder.setText(p, n); changed.push(p); }
+  }
+  if (!folder.has(to)) folder.setBlob(to, await folder.blob(from));
+  folder.setAside(from); return changed;
+}

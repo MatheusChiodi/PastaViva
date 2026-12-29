@@ -29,6 +29,18 @@ export const ext = {
   drag: [],
   /** Arquivo solto na página ou clicado na lista: (caminho) => HTML a inserir, promessa ou null */
   file: [],
+  /** Ao abrir uma pasta, antes de ler: async (pasta) => página inicial ou null */
+  open: [],
+  /** Logo depois de a pasta abrir: () => void */
+  opened: [],
+  /** Sempre que algo muda ou é salvo: () => void */
+  touched: [],
+  /** Topo do painel da direita, em qualquer aba: (el) => nós */
+  right: [],
+  /** Clique na página: (el, evento) => true se tratou */
+  click: [],
+  /** Ajuste de medidas ao esticar: (el, largura, altura, lado) => [largura, altura]; e ao soltar: () => void */
+  resize: [], resized: [],
   /** Página em edição: { loaded(html), refreshed(), css(texto), posed(), tick() }, todos opcionais. tick roda a cada quadro */
   frame: [],
   /** Disposição da área de edição: () => true se posicionou o #frame no lugar do editor */

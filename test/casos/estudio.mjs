@@ -9,7 +9,7 @@ export default ({ F, V, read, block, openSite, ok, test, shots, browser, createS
     return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
   }, id);
   const arrasta = async (p, a, b) => { await p.mouse.move(a.x, a.y); await p.waitForTimeout(150); await p.mouse.down(); for (let i = 1; i <= 6; i++) await p.mouse.move(a.x + ((b.x - a.x) * i) / 6, a.y + ((b.y - a.y) * i) / 6); await p.mouse.up(); await p.waitForTimeout(150); };
-  const salva = async (p) => { await p.keyboard.press('Control+s'); await p.waitForFunction(() => { const S = window.__pastaviva; return !S.saving && !S.dirtyPage && !S.dirtyStyles && !S.folder.dirty().length; }); };
+  const salva = async (p) => { await p.keyboard.press('Control+s'); await p.waitForFunction(() => { const S = window.__pastaviva; return !S.saving && !S.dirtyPage && !S.dirtyStyles && !S.folder.dirty().length; }, null, { timeout: 25000 }); }; // Sem placa de vídeo, salvar com histórico e 3D na tela leva uns 10 s.
   const abre = async (p, bloco) => { await block(p, bloco).click(); await p.waitForTimeout(400); await p.click('.studio-open'); await p.waitForFunction(() => window.__estudio?.w); };
   const ruler = async (p, k) => { const b = await p.locator('.eruler').boundingBox(); await p.mouse.click(b.x + b.width * k, b.y + b.height / 2); };
 
@@ -78,6 +78,15 @@ export default ({ F, V, read, block, openSite, ok, test, shots, browser, createS
     const c = w.locator('canvas'); ok('texto lido por quem não vê a cena', (await c.getAttribute('aria-label')) === 'Olá, mundo'); ok('imagem do objeto carregou', got.includes('/imagens/foto.png'));
     const b = await c.boundingBox(); for (const [x, y] of [[0.5, 0.5], [0.42, 0.52], [0.6, 0.52], [0.55, 0.48], [0.35, 0.52]]) { await w.mouse.click(b.x + b.width * x, b.y + b.height * y); await w.waitForTimeout(100); }
     ok('clicar no objeto abre o link', w.url().endsWith('#fim')); ok('site sem erros', !errs.length, errs.join()); await w.screenshot({ path: `${shots}/estudio-publicado.png` }); await w.close(); s.close();
+  }, { pesado: true });
+
+  test('estudio-arquivos', async (p) => {
+    const scene = JSON.stringify({ type: 'estudio', objects: [{ id: 'a', type: 'plano', map: 'img/a.png', pos: [0, 0, 0] }], camera: [{ at: 0, pos: [0, 0, 5], look: [0, 0, 0], fov: 40 }] });
+    await openSite(p, { 'index.html': `<!DOCTYPE html><html><head><title>3D</title></head><body><main><div data-scene='${scene}' style="height:200px"></div></main></body></html>`, 'css/site.css': 'body{margin:0}' });
+    await p.click('#left >> text=Arquivos'); await p.locator('.thumbs button').click(); await p.locator('dialog >> text=Renomear').click(); await p.waitForTimeout(150); await p.locator('dialog input').fill('fotos/capa'); await p.locator('dialog .primary').click(); await p.waitForTimeout(600);
+    ok('renomear imagem conserta o objeto 3D', (await cena(p)).objects[0].map === 'fotos/capa.png', JSON.stringify(await cena(p)));
+    const c = p.waitForEvent('filechooser'); await p.click('#left >> role=tab[name="Adicionar"]'); await block(p, 'Modelo .glb').click(); await (await c).setFiles({ name: 'Macaco.glb', mimeType: 'model/gltf-binary', buffer: await readFile(new URL('../arquivos/macaco-draco.glb', import.meta.url)) }); await F(p).locator('[data-scene]').nth(1).waitFor();
+    await p.click('#left >> text=Arquivos'); await p.locator('.file .name', { hasText: 'macaco.glb' }).click(); await F(p).locator('[data-scene]').nth(2).waitFor(); ok('clicar no modelo da lista põe na página', true);
   }, { pesado: true });
 
   test('estudio-tema', async (p) => {

@@ -3,7 +3,7 @@ import { build } from 'esbuild';
 import opentype from 'opentype.js';
 import wawoff2 from 'wawoff2';
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
-const code = (await Promise.all((await readdir('src')).filter((f) => f.endsWith('.js')).map((f) => readFile('src/' + f, 'utf8')))).join('');
+const code = (await Promise.all((await readdir('src', { recursive: true })).filter((f) => f.endsWith('.js')).map((f) => readFile('src/' + f, 'utf8')))).join('');
 const names = new Set([...code.matchAll(/'([a-z][a-z0-9-]*)'/g)].map((m) => m[1]));
 // Letras do texto 3D, no formato que o three.js lê. Vão em um arquivo à parte, só com as fontes usadas no site.
 async function letters(path) {
