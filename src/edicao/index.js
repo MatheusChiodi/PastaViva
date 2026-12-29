@@ -4,6 +4,8 @@ import './rascunho.js';
 import './selecao.js';
 import './camadas.js';
 import './guias.js';
+import './gestos.js';
+import './trocar.js';
 import './arquivos.js';
 import './historico.js';
 import './paleta.js';

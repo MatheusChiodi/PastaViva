@@ -112,7 +112,7 @@ function moldar() {
 }
 function miniBarra() {
   const ls = escolhidas(), l = ls[0]; if (!l) return; const preso = ls.every((x) => x.lock), gr = ls.length > 1 && l.g && ls.every((x) => x.g === l.g);
-  A.el.mini.replaceChildren(...[ls.length === 1 && l.t === 'texto' && iconBtn('Escrever', 'pencil', () => escrever(l)), ls.length === 1 && l.t === 'img' && l.k && iconBtn('Enquadrar a foto', 'crop', () => mirar(l)), ls.length === 1 && l.t === 'img' && l.k && iconBtn('Apagar o fundo da foto', 'eraser', () => abrirRecorte(l)),
+  A.el.mini.replaceChildren(...[ls.length === 1 && l.t === 'texto' && iconBtn('Escrever', 'pencil', () => escrever(l)), ls.length === 1 && l.t === 'img' && l.k && iconBtn('Enquadrar a foto', 'crop', () => mirar(l)), ls.length === 1 && l.t === 'img' && l.k && iconBtn('Trocar a foto', 'replace', () => trocarFoto(l)), ls.length === 1 && l.t === 'img' && l.k && iconBtn('Apagar o fundo da foto', 'eraser', () => abrirRecorte(l)),
     ls.length > 1 && iconBtn(gr ? 'Desagrupar' : 'Agrupar (Ctrl+G)', gr ? 'ungroup' : 'group', agrupar), iconBtn('Trazer para a frente', 'bring-to-front', () => ordem(1, true)), iconBtn('Mandar para trás', 'send-to-back', () => ordem(-1, true)), iconBtn(preso ? 'Soltar' : 'Travar no lugar', preso ? 'lock' : 'lock-open', () => cada((x) => { x.lock = !preso; })), iconBtn('Duplicar (Ctrl+D)', 'copy', duplicar), iconBtn('Apagar', 'trash-2', apagar)].filter(Boolean));
 }
 export function selecionar(ids, soma) {
@@ -130,8 +130,15 @@ function ligarMesa() {
 }
 const alvoFoto = (e) => { const l = acertar(e); return l?.t === 'img' && !l.lock ? l : null; };
 function acertar(e) { for (const n of document.elementsFromPoint(e.clientX, e.clientY)) { const g = n.closest?.('[data-l]'); if (g && A.el.svg.contains(g)) return achar(g.dataset.l); } return null; }
-/** Acompanha o ponteiro até soltar. */
-function seguir(mexe, solta) { const m = (e) => { if (A) mexe(e); }, u = (e) => { removeEventListener('pointermove', m); removeEventListener('pointerup', u); removeEventListener('pointercancel', u); if (A) { A.solta = null; solta?.(e); } }; addEventListener('pointermove', m); addEventListener('pointerup', u); addEventListener('pointercancel', u); A.solta = () => u(null); }
+/** Acompanha o ponteiro até soltar, uma vez por quadro. cru: recebe todos os movimentos, para o desenho à mão. */
+function seguir(mexe, solta, { cru } = {}) {
+  let ult = null, raf = 0; const vai = () => { raf = 0; const e = ult; ult = null; if (A && e) mexe(e); };
+  const m = (e) => { if (cru) { if (A) mexe(e); return; } ult = e; raf ||= requestAnimationFrame(vai); };
+  const u = (e) => { cancelAnimationFrame(raf); vai(); removeEventListener('pointermove', m); removeEventListener('pointerup', u); removeEventListener('pointercancel', u); removeEventListener('keydown', esc, true); if (A) { A.solta = null; solta?.(e); } };
+  // Esc no meio do gesto volta ao que era antes.
+  const esc = (e) => { if (e.key !== 'Escape' || !A?.arrasto) return; e.preventDefault(); e.stopImmediatePropagation(); u(null); desfazer(); A.re.pop(); barra(); };
+  addEventListener('pointermove', m); addEventListener('pointerup', u); addEventListener('pointercancel', u); addEventListener('keydown', esc, true); A.solta = () => u(null);
+}
 
 function apertar(e) {
   if (e.target.closest('.ae-mini,.ae-escreve')) return; const { mesa } = A.el; if (A.texto) terminarTexto(); if (!naoTexto({ target: document.activeElement || document.body })) mesa.focus({ preventScroll: true }); else document.activeElement.blur();
@@ -150,7 +157,7 @@ function apertar(e) {
 }
 const emCima = (e) => { const p = ponto(e), l = escolhidas(), b = l.length === 1 ? l[0] : caixa(l), c = centro(b), v = gira([p[0] - c[0], p[1] - c[1]], -(b.r || 0)); return abs(v[0]) <= b.w / 2 && abs(v[1]) <= b.h / 2; };
 function passear(e) { const x0 = e.clientX - A.px, y0 = e.clientY - A.py; seguir((v) => { A.px = v.clientX - x0; A.py = v.clientY - y0; A.mexeuZoom = true; moldar(); }); }
-function pinca() { A.solta?.(); const [a, b] = [...A.dedos.values()], r = area(); let d0 = hypot(a.clientX - b.clientX, a.clientY - b.clientY), mx = (a.clientX + b.clientX) / 2, my = (a.clientY + b.clientY) / 2; const pos = new Map([[a.pointerId, a], [b.pointerId, b]]); seguir((v) => { if (!pos.has(v.pointerId)) return; pos.set(v.pointerId, v); const [p, q] = [...pos.values()], d = hypot(p.clientX - q.clientX, p.clientY - q.clientY), nx = (p.clientX + q.clientX) / 2, ny = (p.clientY + q.clientY) / 2; A.px += nx - mx; A.py += ny - my; zoom(d / d0, nx - r.left, ny - r.top); d0 = d; mx = nx; my = ny; }); }
+function pinca() { A.solta?.(); const [a, b] = [...A.dedos.values()], r = area(); let d0 = hypot(a.clientX - b.clientX, a.clientY - b.clientY), mx = (a.clientX + b.clientX) / 2, my = (a.clientY + b.clientY) / 2; const pos = new Map([[a.pointerId, a], [b.pointerId, b]]); seguir((v) => { if (!pos.has(v.pointerId)) return; pos.set(v.pointerId, v); const [p, q] = [...pos.values()], d = hypot(p.clientX - q.clientX, p.clientY - q.clientY), nx = (p.clientX + q.clientX) / 2, ny = (p.clientY + q.clientY) / 2; A.px += nx - mx; A.py += ny - my; zoom(d / d0, nx - r.left, ny - r.top); d0 = d; mx = nx; my = ny; }, null, { cru: true }); }
 function laco(e) {
   const p0 = ponto(e), { laco: L } = A.el; seguir((v) => { const p = ponto(v), x = min(p[0], p0[0]), y = min(p[1], p0[1]), w = abs(p[0] - p0[0]), g = abs(p[1] - p0[1]); L.hidden = false; L.style.cssText = `width:${w * A.z}px;height:${g * A.z}px;transform:translate(${A.px + x * A.z}px,${A.py + y * A.z}px)`; A.sel = new Set(pag().l.filter((l) => { if (l.hid || l.lock) return false; const b = caixa([l]); return b.x < x + w && b.x + b.w > x && b.y < y + g && b.y + b.h > y; }).map((l) => l.id)); moldar(); }, () => { if (!L.hidden) { L.hidden = true; selecionar([...A.sel]); } });
 }
@@ -170,12 +177,13 @@ function esticar(e, q) {
   seguir((ev) => {
     const p = ponto(ev), v = gira([p[0] - anc[0], p[1] - anc[1]], -a);
     if (ls.length > 1) { const k = max(0.03, (v[0] * hx * b.w + v[1] * hy * b.h) / (b.w ** 2 + b.h ** 2)); ls.forEach((l, i) => { const t = escala({ ...structuredClone(ini[i]), x: ini[i].x - anc[0], y: ini[i].y - anc[1] }, k); Object.assign(l, t, { x: t.x + anc[0], y: t.y + anc[1] }); }); return desenhar(); }
+    A.el.sel.dataset.graus = ls[0].t === 'texto' && hx && hy ? `Letra ${round(ls[0].s)}` : `${round(ls[0].w)} × ${round(ls[0].h)}`;
     const l = ls[0], o = ini[0]; let w = o.w, g = o.h;
     if (hx && hy) { if (ev.shiftKey && (l.t === 'forma' || l.t === 'img' || l.t === 'traco')) { w = max(minimo, v[0] * hx); g = max(minimo, v[1] * hy); } else { const k = max(minimo / max(o.w, o.h), (v[0] * hx * o.w + v[1] * hy * o.h) / (o.w ** 2 + o.h ** 2)); const t = escala(structuredClone(o), k); Object.assign(l, t); w = t.w; g = t.h; } }
     else { if (hx) w = max(minimo, v[0] * hx); if (hy) g = max(minimo, v[1] * hy); }
     l.w = w; l.h = g; if (l.t === 'texto') { l.x = 0; medir(l); w = l.w; g = l.h; }
     const m = gira([(hx * w) / 2, hy ? (hy * g) / 2 : l.t === 'texto' ? (g - o.h) / 2 : 0], a); l.x = anc[0] + m[0] - w / 2; l.y = anc[1] + m[1] - g / 2; desenhar();
-  }, () => { A.arrasto = false; tudo(); });
+  }, () => { A.arrasto = false; delete A.el.sel.dataset.graus; tudo(); });
 }
 function girar(e) {
   const ls = escolhidas(); lembrar(); const ini = structuredClone(ls), b = ls.length === 1 ? ini[0] : caixa(ls), c = centro(b), ang = (v) => { const p = ponto(v); return (atan2(p[1] - c[1], p[0] - c[0]) * 180) / PI; }, a0 = ang(e); A.arrasto = true;
@@ -207,12 +215,12 @@ export function terminarTexto() { A?.fimTexto?.(); }
 export const cursor = () => { A.el.mesa.classList.toggle('lapis', !!A.lapis); moldar(); };
 function riscar(e) {
   const L = A.lapis, t = A.el.svg.children[2];
-  if (L.b === 'borracha') { let limpou = false; const passa = (v) => { const l = acertar(v); if (l?.t === 'traco' && !l.lock) { if (!limpou) { lembrar(); limpou = true; } pag().l = pag().l.filter((x) => x !== l); A.sel.delete(l.id); desenhar(); } }; passa(e); return seguir(passa, () => limpou && tudo()); }
+  if (L.b === 'borracha') { let limpou = false; const passa = (v) => { const l = acertar(v); if (l?.t === 'traco' && !l.lock) { if (!limpou) { lembrar(); limpou = true; } pag().l = pag().l.filter((x) => x !== l); A.sel.delete(l.id); desenhar(); } }; passa(e); return seguir(passa, () => limpou && tudo(), { cru: true }); }
   const caneta = e.pointerType === 'pen', p = [[...ponto(e), caneta ? e.pressure : 0.35]]; let forma = null, parado, ult = [e.clientX, e.clientY], tempo = e.timeStamp, forca = 0.35;
   const feito = () => { const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]), x = min(...xs), y = min(...ys), w = max(1, max(...xs) - x), g = max(1, max(...ys) - y), r = (v) => +v.toFixed(1); return { id: novoId(), t: 'traco', b: L.b, x, y, w, h: g, w0: r(w), h0: r(g), r: 0, c: L.c, s: L.s, p: p.map(([a, b, q]) => [r(a - x), r(b - y), +(q ?? 0.6).toFixed(2)]) }; };
   const mostra = () => { const l = forma || feito(); t.innerHTML = forma ? camada(l, vivo) : `<g transform="translate(${l.x} ${l.y})">${traco(l, L.c)}</g>`; };
   const espera = () => { clearTimeout(parado); parado = setTimeout(() => { forma = reconhecer(p, L); if (forma) { mostra(); aviso('Forma ajustada. Solte para manter.'); } }, 560); };
-  seguir((v) => { if (hypot(v.clientX - ult[0], v.clientY - ult[1]) < 2.5) return; if (forma) return; for (const c of v.getCoalescedEvents?.().length ? v.getCoalescedEvents() : [v]) { const d = hypot(c.clientX - ult[0], c.clientY - ult[1]); if (d < 1.5) continue; const vel = d / max(1, c.timeStamp - tempo); forca += ((caneta ? c.pressure : max(0.22, 1 - vel * 0.45)) - forca) * 0.3; p.push([...ponto(c), forca]); ult = [c.clientX, c.clientY]; tempo = c.timeStamp; } mostra(); espera(); }, () => { clearTimeout(parado); t.innerHTML = ''; if (p.length < 2) p.push([p[0][0] + 0.5, p[0][1], 0.6]); if (p.length > 3 && !forma) p.at(-1)[2] = 0.15; const l = forma || feito(); mudar(() => { pag().l.push(l); A.sel.clear(); }); }); mostra();
+  seguir((v) => { if (hypot(v.clientX - ult[0], v.clientY - ult[1]) < 2.5) return; if (forma) return; for (const c of v.getCoalescedEvents?.().length ? v.getCoalescedEvents() : [v]) { const d = hypot(c.clientX - ult[0], c.clientY - ult[1]); if (d < 1.5) continue; const vel = d / max(1, c.timeStamp - tempo); forca += ((caneta ? c.pressure : max(0.22, 1 - vel * 0.45)) - forca) * 0.3; p.push([...ponto(c), forca]); ult = [c.clientX, c.clientY]; tempo = c.timeStamp; } mostra(); espera(); }, () => { clearTimeout(parado); t.innerHTML = ''; if (p.length < 2) p.push([p[0][0] + 0.5, p[0][1], 0.6]); if (p.length > 3 && !forma) p.at(-1)[2] = 0.15; const l = forma || feito(); mudar(() => { pag().l.push(l); A.sel.clear(); }); }, { cru: true }); mostra();
 }
 
 /* ---------- ações ---------- */

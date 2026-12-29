@@ -15,6 +15,7 @@ Ao salvar, cada arquivo só é trocado depois de copiado para `versoes/`. Apagar
 | `src/registro.js`, `src/modulos.js` | Encaixe de funcionalidades novas, uma por arquivo |
 | `src/main.js` | Tela, seleção, painéis, salvar |
 | `src/edicao/` | Busca (Ctrl+K), camadas, seleção múltipla, guias, páginas e imagens, histórico e rascunho |
+| `src/edicao/gestos.js`, `alvo.js`, `trocar.js` | Arrastar, esticar, girar e substituir na página. Durante o gesto só a tela muda; estilo e HTML são gravados uma vez, ao soltar |
 | `src/site/` | Botão Publicar: Vercel, Netlify e GitHub Pages, buscadores, idiomas, loja, visitas e cookies. `motor-loja.js` e `motor-site.js` vão junto com o site publicado. As chaves de acesso ficam só no navegador (IndexedDB), nunca na pasta |
 | `src/app/` | Interface de celular e tablet em pé (`body.app`): barras, folha que sobe, ferramentas de toque, gestos, tela inicial e instalação. Os sites salvos no celular ficam no armazenamento do próprio navegador (OPFS), em `sites/` |
 | `recursos/sw.js`, `recursos/app.webmanifest`, `recursos/icones/` | Aplicativo instalável e abertura sem internet |

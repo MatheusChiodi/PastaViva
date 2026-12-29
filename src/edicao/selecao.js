@@ -154,8 +154,9 @@ export function marquee(e) {
 /* ---------- teclas ---------- */
 export const KEYS = [
   ['Encontrar', [['Ctrl K', 'Buscar ações, elementos, páginas e estilos'], ['Ctrl H', 'Histórico'], ['?', 'Ver os atalhos']]],
-  ['Selecionar', [['Ctrl ou Shift clique', 'Somar à seleção'], ['Arrastar na página', 'Selecionar por área'], ['Ctrl A', 'Selecionar os vizinhos'], ['↑ ↓', 'Elemento de cima ou de baixo'], ['← →', 'O de fora ou o de dentro'], ['Esc', 'Selecionar o que está em volta']]],
+  ['Selecionar', [['Ctrl ou Shift clique', 'Somar à seleção'], ['Arrastar no vazio', 'Selecionar por área'], ['Ctrl A', 'Selecionar os vizinhos'], ['↑ ↓', 'Elemento de cima ou de baixo'], ['← →', 'O de fora ou o de dentro'], ['Esc', 'Selecionar o que está em volta']]],
   ['Mudar', [['Enter', 'Editar o texto'], ['Ctrl C, X, V', 'Copiar, recortar, colar'], ['Ctrl D', 'Duplicar'], ['Delete', 'Remover'], ['Alt ↑ ↓', 'Mover na página'], ['Ctrl G', 'Juntar em uma caixa'], ['Ctrl Shift G', 'Desfazer a caixa'], ['Ctrl Alt C, V', 'Copiar e colar estilo'], ['Ctrl Shift H', 'Mostrar ou esconder']]],
+  ['Com o mouse', [['Arrastar um elemento', 'Mudar de lugar'], ['Alt ao arrastar', 'Deixar uma cópia'], ['Foto sobre foto', 'Trocar as duas de lugar'], ['Dois cliques na foto', 'Escolher outra'], ['Canto', 'Aumentar por igual'], ['Shift no canto', 'Aumentar sem manter a proporção'], ['Esc ao arrastar', 'Desistir']]],
   ['Medir', [['Segurar Alt', 'Distância até outro elemento'], ['Setas', 'Mover 1 px o que tem posição livre'], ['Shift setas', 'Mover 10 px'], ['Ctrl ao arrastar', 'Soltar sem encaixar nas guias']]],
   ['Site', [['Ctrl S', 'Salvar'], ['Ctrl Z, Y', 'Desfazer, refazer'], ['Ctrl Enter', 'Visualizar'], ['Alt 1, 2, 3', 'PC, tablet, celular'], ['T', 'Linha do tempo'], ['Espaço', 'Tocar, com a linha do tempo aberta']]],
 ];

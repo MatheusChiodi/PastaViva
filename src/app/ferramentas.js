@@ -1,7 +1,7 @@
 // Ferramentas do elemento escolhido, na barra de baixo, e os ajustes rápidos de cada uma.
 import { ext } from '../registro.js';
-import { S, h, icon, iconBtn, fdoc, frame, shown, select, nameOf, canType, startText, finishText, duplicate, removeSel, shift, setStyle, styleKey, refreshCss, syncBar, syncRows, hex, FONTS, GOOGLE, fontRow, chooseFile, change, rel, guard, DEVICES } from '../main.js';
-import { IMAGE } from '../fs.js';
+import { S, h, icon, iconBtn, fdoc, frame, shown, select, nameOf, canType, startText, finishText, duplicate, removeSel, shift, setStyle, styleKey, refreshCss, syncBar, syncRows, hex, FONTS, GOOGLE, fontRow, DEVICES } from '../main.js';
+import { escolherTroca } from '../edicao/trocar.js';
 import { PAPEIS, lerTema } from '../temas.js';
 import { abrirPainel, folha, fecharFolha } from './folha.js';
 
@@ -75,7 +75,7 @@ export function ferramentas(el) {
     h('div.dono', iconBtn('Soltar seleção', 'x', () => { fecharRapido(); fecharFolha(); select(null); }), h('strong', nameOf(el)), iconBtn('Mover para cima', 'arrow-up', () => shift(-1)), iconBtn('Mover para baixo', 'arrow-down', () => shift(1)), iconBtn('Duplicar', 'copy', duplicate), iconBtn('Apagar', 'trash-2', () => { fecharRapido(); removeSel(); })),
     h('div.faixa',
       canType(el) && t('Escrever', 'type', () => { fecharRapido(); fecharFolha(); startText(el); }),
-      img && t('Trocar', 'image', guard(async () => { const p = await chooseFile(...(el.localName === 'img' ? [IMAGE, 'image/*', 'imagem'] : [/\.(mp4|webm|mov|ogv)$/i, 'video/*', 'vídeo'])); if (p) await change(() => { el.setAttribute('src', rel(p)); el.removeAttribute('srcset'); }); })),
+      img && t('Trocar', 'image', () => escolherTroca(el)),
       texto && r('Cor', 'baseline', 'cor'), texto && r('Letra', 'a-large-small', 'letra'), r('Tamanho', 'scaling', 'tamanho'), texto && r('Alinhar', 'align-center', 'alinhar'),
       !cena && t('Visuais', 'wand-sparkles', painel('style', 'Todos os ajustes')),
       !img && !cena && r('Fundo', 'paint-bucket', 'fundo'), r('Espaço', 'move-vertical', 'espaco'), r('Cantos', 'square-round-corner', 'cantos'),
