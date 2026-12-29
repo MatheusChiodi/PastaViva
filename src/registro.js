@@ -63,6 +63,8 @@ export const ext = {
   layout: [],
   /** Antes de gravar na pasta, baixar o ZIP ou publicar: async () => void. Bom para gerar arquivos */
   save: [],
+  /** Lugar de um site que ainda não tem pasta, na primeira vez que é salvo: async (pasta) => handle ou null */
+  destino: [],
   /** Partes extras do painel Página, quando nada está selecionado: () => nós */
   page: [],
   /** Abas da direita: { id, label, render(el) => nós } */
