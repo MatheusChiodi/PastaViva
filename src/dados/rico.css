@@ -1,0 +1,10 @@
+/* Texto com formatação vindo dos dados. */
+[data-rico]{line-height:1.7;overflow-wrap:break-word}
+[data-rico]>:first-child{margin-top:0}[data-rico]>:last-child{margin-bottom:0}
+[data-rico] p,[data-rico] ul,[data-rico] ol{margin:0 0 1.2em}[data-rico] li+li{margin-top:.4em}
+[data-rico] h2{font-size:1.6em;line-height:1.2;margin:2em 0 .6em}[data-rico] h3{font-size:1.25em;line-height:1.3;margin:1.8em 0 .5em}
+[data-rico] a{color:var(--tema-destaque,inherit);text-underline-offset:.18em}
+[data-rico] img,[data-rico] video,[data-rico] iframe{display:block;max-width:100%;height:auto;margin:2em 0;border-radius:var(--tema-raio,0)}[data-rico] iframe{width:100%;aspect-ratio:16/9}
+[data-rico] blockquote{margin:2em 0;padding:0;font-size:1.35em;line-height:1.4;font-weight:600}
+[data-rico] hr{border:0;height:1px;margin:3em 0;background:color-mix(in srgb,currentColor 25%,transparent)}
+[data-rico] pre{overflow:auto;padding:1em;background:color-mix(in srgb,currentColor 8%,transparent)}

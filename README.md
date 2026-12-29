@@ -6,7 +6,7 @@ Editor visual de sites que abre uma pasta do computador e grava nela. Funciona n
 - `CHROME=/caminho/do/chrome npm test` roda os testes em um navegador real. `ONLY=pasta` roda um só. Os testes ficam em `test/casos/`, um arquivo por funcionalidade.
 - O envio para `main` publica na Vercel. `dist/` não vai para o repositório.
 
-Na pasta do site, o editor cria `pastaviva/`: `estilos.css` (estilos por aparelho), `motor.js` (animações), `motor-3d.js` (three.js), `interativo.js` e `interativo.css` (componentes, formulários e lógica), `letras-3d.js` (fontes do texto 3D, só quando há texto), `originais/` (cópia de cada arquivo antes da primeira gravação) e `versoes/` (histórico e lixeira, fora do ZIP e ignorados pelo Git).
+Na pasta do site, o editor cria `pastaviva/`: `estilos.css` (estilos por aparelho), `motor.js` (animações), `motor-3d.js` (three.js), `interativo.js` e `interativo.css` (componentes, formulários e lógica), `letras-3d.js` (fontes do texto 3D, só quando há texto), `listas.js` (busca, filtros e páginas das listas), `rascunhos/` (itens que ainda não vão ao ar), `originais/` (cópia de cada arquivo antes da primeira gravação) e `versoes/` (histórico e lixeira, fora do ZIP e ignorados pelo Git).
 
 Ao salvar, cada arquivo só é trocado depois de copiado para `versoes/`. Apagar e renomear só mexem no disco ao salvar, e o apagado vai para a lixeira. O que ainda não foi salvo fica em um rascunho no navegador.
 
@@ -28,9 +28,14 @@ Ao salvar, cada arquivo só é trocado depois de copiado para `versoes/`. Apagar
 | `src/arte/` | Estúdio de arte: camadas, formas, texto, fotos, desenho, modelos e exportação. A arte fica em `artes/nome.svg`, com as camadas dentro do próprio arquivo; com foto, a página usa `artes/nome.webp` |
 | `recursos/` | Modelo que apaga o fundo das fotos, copiado para `dist/recorte/` e baixado só quando a pessoa usa |
 | `src/interativo/` | Componentes prontos, formulários, lógica sem código, variantes e estados. `site/` é o que roda no site publicado; `blocos.js`, os blocos |
+| `src/dados/` | Conteúdo dinâmico: coleções, tabela, listas ligadas, páginas por item, importação de planilha |
 | `src/inicio.js` | Tela inicial |
 | `src/motor.js`, `src/motor3d.js` | Vão junto com o site publicado. Outros arquivos entram por `ext.site`, em `src/registro.js` |
 | `src/estudio.js`, `src/estudio-tela.js`, `src/estudio.css` | Estúdio 3D: encaixe no editor e tela |
 | `src/estudio-dados.js` | Formas, materiais, movimentos e cenas prontas do estúdio |
 | `src/cena.js`, `src/formas3d.js` | Cena do estúdio, igual no editor e no site publicado |
 | `src/modelo3d.js` | Importação de `.glb` e `.gltf`: converte Draco e junta arquivos soltos |
+
+## Conteúdo dinâmico
+
+Cada coleção é um arquivo `dados/<nome>.json` na pasta do site. Uma lista na página é um elemento com `data-lista`, cujo primeiro filho é o molde do item; `data-liga` diz que campo cada elemento recebe e `data-controle` liga busca, filtros, ordem e paginação. `<coleção>/_modelo.html` é o molde das páginas de item: ao salvar, o editor gera uma página HTML por item publicado. Tudo sai pronto no HTML, então o site funciona em qualquer hospedagem estática, sem servidor, e aparece mesmo com o JavaScript desligado.

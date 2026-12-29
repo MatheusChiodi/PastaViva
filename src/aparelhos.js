@@ -59,7 +59,7 @@ function create(ctx) {
     const win = doc.defaultView, on = (k, f, o) => doc.addEventListener(k, f, o);
     on('mousemove', (e) => { hoverId = e.target.closest?.('[data-eid]')?.getAttribute('data-eid') || null; });
     on('mouseleave', () => { hoverId = null; });
-    on('click', (e) => { e.preventDefault(); e.stopPropagation(); if (!T.on) return; const el = ctx.source(e.target); activate(d); ctx.select(el); frame.contentWindow.focus(); }, true);
+    on('click', (e) => { e.preventDefault(); e.stopPropagation(); if (!T.on) return; const el = ctx.source(e.target); S.item = e.target.closest?.('[data-item]')?.getAttribute('data-item'); activate(d); ctx.select(el); frame.contentWindow.focus(); }, true);
     on('submit', (e) => e.preventDefault()); on('keydown', ctx.keys);
     // Arrastando um bloco para outro aparelho, ele vira o aparelho em edição e recebe o bloco.
     for (const k of ['dragenter', 'dragover']) on(k, (e) => { if (T.on && (S.drag || e.dataTransfer.types.includes('Files'))) { e.preventDefault(); activate(d); } });

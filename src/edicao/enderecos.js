@@ -1,8 +1,12 @@
 // Encontra e troca endereços de arquivos no código das páginas e dos estilos, sem mexer no resto do texto.
 import { resolve, relative } from '../fs.js';
+import { trocarEnderecos } from '../dados/colecoes.js';
+/** Páginas, estilos e dados: tudo que pode apontar para outro arquivo. */
+export const CITA = /\.(html?|css)$|^(dados|pastaviva\/rascunhos)\/[^/]+\.json$/i;
 
 /** fn recebe o caminho dentro da pasta e devolve o novo, ou o mesmo. `to` é o lugar do arquivo depois da troca. */
 export function mapRefs(from, text, fn, to = from) {
+  if (/\.json$/i.test(from)) return trocarEnderecos(text, fn);
   const url = (u) => {
     const raw = u.replace(/&amp;/g, '&'), p = resolve(from, raw); if (!p) return u;
     const next = fn(p); if (next == null || (next === p && to === from)) return u;
@@ -22,7 +26,7 @@ export function refsIn(path, text) { const out = new Set(); mapRefs(path, text, 
 /** Troca o lugar de um arquivo e conserta quem aponta para ele. Devolve os arquivos alterados. */
 export async function moveFile(folder, from, to) {
   const changed = [], fix = (p) => (p === from ? to : folder.has(p) ? p : null);
-  for (const p of folder.list(/\.(html?|css)$/i)) {
+  for (const p of folder.list(CITA)) {
     if (p.startsWith('pastaviva/originais/')) continue;
     const t = await folder.text(p), n = p === from ? mapRefs(p, t, fix, to) : mapRefs(p, t, fix);
     if (p === from) { folder.setText(to, n); continue; }

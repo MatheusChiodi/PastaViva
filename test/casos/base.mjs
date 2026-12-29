@@ -69,7 +69,7 @@ test('mover', async (p) => {
 
 test('blocos', async (p) => {
   await openSite(p, {}); await p.setViewportSize({ width: 1100, height: 640 });
-  const names = await p.locator('.blocks button > span:last-child').allInnerTexts(); const skip = ['Imagem', 'Vídeo', 'Modelo .glb'], three = ['Título em 3D', 'Vitrine 3D', 'Túnel de luz', 'Formas em órbita', 'Forma 3D', 'Líquido', 'Planeta', 'Partículas', 'Ondas', '3D no scroll', 'Código three.js'];
+  const names = await p.locator('.blocks button > span:last-child').allInnerTexts(); const skip = ['Lista de dados', 'Planilha', 'Imagem', 'Vídeo', 'Modelo .glb'], three = ['Título em 3D', 'Vitrine 3D', 'Túnel de luz', 'Formas em órbita', 'Forma 3D', 'Líquido', 'Planeta', 'Partículas', 'Ondas', '3D no scroll', 'Código three.js'];
   for (const n of names.filter((x) => !skip.includes(x) && !three.includes(x))) { const b = await F(p).locator('body *').count(); await block(p, n).click(); await p.waitForTimeout(120); ok('bloco ' + n, (await F(p).locator('body *').count()) > b); }
   const up = async (n, name, type, data) => { const c = p.waitForEvent('filechooser'); await block(p, n).click(); await (await c).setFiles({ name, mimeType: type, buffer: Buffer.from(data, 'base64') }); await p.waitForTimeout(400); };
   await up('Imagem', 'Minha Foto É.png', 'image/png', PNG); ok('imagem enviada aparece', await F(p).locator('img[alt=""]').last().evaluate((i) => i.naturalWidth === 1));

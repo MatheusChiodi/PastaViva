@@ -31,7 +31,7 @@ async function openSite(page, files = site) {
     if (files['css/site.css']) await disk.write('img/a.png', Uint8Array.from(atob(PNG), (c) => c.charCodeAt(0)));
     window.showDirectoryPicker = async () => dir;
   }, [files, PNG]);
-  await page.click('#open'); await page.waitForSelector('.ready #bar select'); await page.waitForTimeout(400);
+  await page.click('#open'); const volta = page.locator('dialog button', { hasText: 'Descartar' }); await page.locator('.ready #bar select').first().or(volta).first().waitFor(); if (await volta.count()) await volta.click(); await page.waitForSelector('.ready #bar select'); await page.waitForTimeout(400);
 }
 const block = (p, n) => p.locator(`.blocks button:has(span:text-is("${n}"))`);
 const F = (p) => p.frameLocator('#frame'), V = (p) => p.frameLocator('#view');

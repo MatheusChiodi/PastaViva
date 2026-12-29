@@ -69,4 +69,6 @@ export const ext = {
       Entram só nas páginas que têm o seletor. edit é o CSS extra usado apenas durante a edição.
       Para juntar um arquivo e o que ele importa em um texto só: import code from 'site:./meu-motor.js' (ou .css). */
   site: [],
+  /** O que mais o desfazer guarda, além da página: { take() => estado, put(estado) } */
+  snap: [],
 };

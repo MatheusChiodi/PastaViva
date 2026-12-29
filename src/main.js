@@ -174,7 +174,7 @@ addEventListener('focus', guard(async () => { if (S.folder?.handle && !S.saving 
 addEventListener('beforeunload', (e) => { if (isDirty()) e.preventDefault(); });
 
 /* ---------- histórico e mudanças ---------- */
-const snap = () => ({ t: Date.now(), html: S.page.html(), css: S.styles.clone(), sel: S.sel && S.page.doc.contains(S.sel) ? S.page.pathTo(S.sel) : null });
+const snap = () => ({ t: Date.now(), html: S.page.html(), css: S.styles.clone(), sel: S.sel && S.page.doc.contains(S.sel) ? S.page.pathTo(S.sel) : null, mais: ext.snap.map((s) => s.take()) });
 let lastKey = '', lastTime = 0;
 function remind(key) {
   const now = Date.now();
@@ -193,7 +193,7 @@ async function travel(from, to) {
 }
 async function applyState(s) {
   lastKey = '';
-  const p = S.page.path; S.page = new Page(p, s.html); S.styles.restore(s.css); S.dirtyPage = S.dirtyStyles = true;
+  const p = S.page.path; S.page = new Page(p, s.html); S.styles.restore(s.css); S.dirtyPage = S.dirtyStyles = true; ext.snap.forEach((x, i) => s.mais && x.put(s.mais[i]));
   S.sel = s.sel && S.page.atPath(s.sel); await renderFrame(); renderPanels(); syncBar();
 }
 /** Volta direto a um ponto da lista de desfazer. */
@@ -618,8 +618,8 @@ function hex(v) { if (!v) return null; cx.fillStyle = '#010203'; cx.fillStyle = 
 function pagePanel() {
   const d = S.page.doc, meta = d.head.querySelector('meta[name="description"]');
   return [h('p.hint', 'Clique em algo na página para editar. Dois cliques editam o texto.'),
-    field('Título na aba', textIn(d.title, (v) => change(() => { d.title = v; }, { panels: false }))),
-    field('Descrição para buscadores', h('textarea', { rows: 3, value: meta?.content || '', onchange: (e) => change(() => { let m = meta || d.head.querySelector('meta[name="description"]'); if (!m) { m = d.createElement('meta'); m.name = 'description'; d.head.append(m, '\n'); } m.content = e.target.value; }, { panels: false }) })),
+    ...(d.documentElement.hasAttribute('data-modelo') ? [] : [field('Título na aba', textIn(d.title, (v) => change(() => { d.title = v; }, { panels: false }))),
+    field('Descrição para buscadores', h('textarea', { rows: 3, value: meta?.content || '', onchange: (e) => change(() => { let m = meta || d.head.querySelector('meta[name="description"]'); if (!m) { m = d.createElement('meta'); m.name = 'description'; d.head.append(m, '\n'); } m.content = e.target.value; }, { panels: false }) }))]),
     field('Idioma', textIn(d.documentElement.lang, (v) => change(() => { d.documentElement.lang = v; }, { panels: false }))),
     h('div.pair', button('Estilo da página', null, () => { S.right = 'style'; select(d.body); }), button('Ver código', 'code', () => editFile(S.page.path))), ext.page.map((f) => f())];
 }
@@ -704,8 +704,9 @@ function contentPanel(el) {
   const t = el.localName, A = (label, name, hint) => field(label, textIn(el.getAttribute(name), (v) => setAttr(el, name, v)), hint), out = [];
   if (canType(el) && !el.children.length && !/"(texto|html)"/.test(el.getAttribute('data-liga') || '')) out.push(field('Texto', h('textarea', { rows: 3, value: el.textContent, onchange: (e) => change(() => { el.textContent = e.target.value; }, { panels: false }) })));
   if (TAGS.some(([k]) => k === t) && !el.hasAttribute('data-scene')) out.push(field('Tipo', selectIn(t, TAGS, (v) => retag(el, v))));
-  if (t === 'a') out.push(field('Leva para', textIn(el.getAttribute('href'), (v) => setAttr(el, 'href', v), { list: 'links' }), 'Página, #seção, site ou mailto:'), h('datalist', { id: 'links' }, [...visiblePages().map(rel), ...[...S.page.doc.querySelectorAll('body [id]')].map((x) => '#' + x.id)].map((v) => h('option', { value: v }))), check('Abrir em outra aba', el.getAttribute('target') === '_blank', (v) => setAttr(el, 'target', v ? '_blank' : '')));
-  if (t === 'img' || t === 'video') {
+  const ligado = (k) => (el.getAttribute('data-liga') || '').includes(`"${k}"`);
+  if (t === 'a' && !ligado('href')) out.push(field('Leva para', textIn(el.getAttribute('href'), (v) => setAttr(el, 'href', v), { list: 'links' }), 'Página, #seção, site ou mailto:'), h('datalist', { id: 'links' }, [...visiblePages().map(rel), ...[...S.page.doc.querySelectorAll('body [id]')].map((x) => '#' + x.id)].map((v) => h('option', { value: v }))), check('Abrir em outra aba', el.getAttribute('target') === '_blank', (v) => setAttr(el, 'target', v ? '_blank' : '')));
+  if ((t === 'img' && !ligado('src')) || t === 'video') {
     const re = t === 'img' ? [IMAGE, 'image/*', 'imagem'] : [VIDEO, 'video/*', 'vídeo'];
     out.push(A('Endereço', 'src'), button('Trocar arquivo', t === 'img' ? 'image' : 'video', guard(async () => { const p = await chooseFile(...re); if (p) await change(() => { el.setAttribute('src', rel(p)); el.removeAttribute('srcset'); }); })));
     if (t === 'img') out.push(A('Descrição da imagem', 'alt', 'Lida por quem não vê a imagem.'));

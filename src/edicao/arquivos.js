@@ -5,7 +5,7 @@ import { Styles } from '../styles.js';
 import { TEXT, IMAGE, VIDEO, MODEL, FONT, basename } from '../fs.js';
 import { ext } from '../registro.js';
 import { plain, size } from './nomes.js';
-import { refsIn, moveFile } from './enderecos.js';
+import { refsIn, moveFile, CITA } from './enderecos.js';
 import { openHistory } from './historico.js';
 
 const own = (p) => p.startsWith('pastaviva/');
@@ -18,7 +18,7 @@ export function uses() {
   const out = new Map(), f = S.folder;
   const add = (p, refs) => refs.forEach((r) => { if (r !== p) (out.get(r) || out.set(r, []).get(r)).push(p); });
   for (const [p, e] of f.files) {
-    if (!/\.(html?|css)$/i.test(p) || p.startsWith('pastaviva/originais/') || e.text == null) continue;
+    if (!CITA.test(p) || p.startsWith('pastaviva/originais/') || e.text == null) continue;
     if (p === S.page?.path && S.dirtyPage) { add(p, refsIn(p, S.page.html())); continue; }
     if (p === CSS_PATH && S.dirtyStyles) { add(p, refsIn(p, S.styles.text())); continue; }
     let c = cache.get(e); if (c?.text !== e.text) cache.set(e, (c = { text: e.text, refs: refsIn(p, e.text) })); add(p, c.refs);
