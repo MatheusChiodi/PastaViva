@@ -6,7 +6,9 @@ import { toggle, toggleHidden, hiddenHere } from './selecao.js';
 const SKIP = new Set(['script', 'style', 'link', 'br', 'noscript', 'template']);
 export const kidsOf = (el) => (el.localName === 'svg' ? [] : [...el.children].filter((c) => !SKIP.has(c.localName)));
 const textOf = (el) => (kidsOf(el).length && !el.textContent.trim() ? '' : (el.getAttribute('alt') || (kidsOf(el).every((k) => /^(b|i|em|strong|span|small|a)$/.test(k.localName)) ? el.textContent : '')).trim().replace(/\s+/g, ' ').slice(0, 60));
-export const labelOf = (el) => textOf(el) || (el.id ? '#' + el.id : el.classList[0] ? '.' + el.classList[0] : '');
+// Caixas sem nome próprio mostram o primeiro texto que têm dentro, para três "Caixa" seguidas não ficarem iguais.
+const dentroDe = (el) => { if (/^(body|main|svg)$/.test(el.localName) || el.hasAttribute('data-scene')) return ''; const t = el.querySelector('h1,h2,h3,h4,p,a,button,li,label,span,figcaption'); return t ? t.textContent.trim().replace(/\s+/g, ' ').slice(0, 40) : ''; };
+export const labelOf = (el) => textOf(el) || (el.id ? '#' + el.id : dentroDe(el) || (el.classList[0] ? '.' + el.classList[0] : ''));
 const ICONS = { h1: 'heading-1', h2: 'heading-2', h3: 'heading-3', p: 'type', a: 'link', img: 'image', video: 'video', section: 'square', header: 'panel-top', footer: 'panel-bottom', nav: 'menu', button: 'mouse-pointer-click', ul: 'list', ol: 'list', form: 'text-cursor-input', svg: 'shapes', div: 'square' };
 export const iconOf = (el) => (el.hasAttribute('data-scene') ? 'box' : ICONS[el.localName] || (kidsOf(el).length ? 'square' : 'type'));
 

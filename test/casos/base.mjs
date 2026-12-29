@@ -49,7 +49,7 @@ test('animacao', async (p) => {
   ok('site salvo tem 3D', (await w.locator('canvas').count()) === 1); ok('entrada terminou visível', (await css(w.locator('h2').first(), 'opacity')) === '1');
   const pin = await w.locator('.pastaviva-pin').evaluate((e) => ({ top: e.getBoundingClientRect().top + scrollY, h: e.offsetHeight }));
   ok('cena presa ocupa 350% da tela', pin.h === 2800, JSON.stringify(pin));
-  const op = async (k) => { await w.evaluate((y) => scrollTo(0, y), pin.top + 2000 * k); await w.waitForTimeout(900); return Promise.all([0, 1, 2].map((i) => w.locator('.pastaviva-pin section > div').nth(i).evaluate((e) => +(+getComputedStyle(e).opacity).toFixed(1)))); };
+  const op = async (k) => { await w.evaluate((y) => scrollTo(0, y), pin.top + 2000 * k); const ler = () => Promise.all([0, 1, 2].map((i) => w.locator('.pastaviva-pin section > div').nth(i).evaluate((e) => +(+getComputedStyle(e).opacity).toFixed(3)))); let l = [], igual = 0; for (let i = 0; i < 40 && igual < 3; i++) { await w.waitForTimeout(300); const n = await ler(); igual = n.join() === l.join() ? igual + 1 : 0; l = n; } return l.map((x) => +x.toFixed(1)); };
   ok('texto 1, 2 e 3 trocam com a rolagem', JSON.stringify([await op(0.05), await op(0.5), await op(0.98)]) === '[[1,0,0],[0,1,0],[0,0,1]]', JSON.stringify([await op(0.05), await op(0.5), await op(0.98)]));
   ok('seção fica parada', Math.abs(await w.locator('[data-pin]').evaluate((e) => e.getBoundingClientRect().top)) < 1);
   ok('site salvo sem erros', !errs.length, errs.join()); await w.close(); s.close();

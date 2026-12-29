@@ -336,7 +336,10 @@ function select(el, { reveal, multi } = {}) {
     const own = el.closest('[data-motion]'), m = own && window.PastaViva.read(own).find((x) => x?.on === 'scroll');
     if (m && pin.contains(own) && (m.from != null || m.to != null)) { const a = m.from ?? 0, b = m.to ?? 100, cur = (S.pins.get(pin) ?? 0) * 100; if (cur < a || cur > b) S.pins.set(pin, (a + b) / 200); }
   }
-  poses(); renderPanels();
+  poses();
+  // Começo e fim do trecho costumam estar transparentes: vai para o meio, onde dá para ver o que foi escolhido.
+  if (pin && pin !== el) { const own = el.closest('[data-motion]'), m = own && pin.contains(own) && window.PastaViva.read(own).find((x) => x?.on === 'scroll' && x.frames), v = m && shown(own); if (v && +fdoc().defaultView.getComputedStyle(v).opacity < 0.05) { S.pins.set(pin, ((m.from ?? 0) + (m.to ?? 100)) / 200); poses(); } }
+  renderPanels();
   if (reveal) shown(el)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 const NAMES = { h1: 'Título 1', h2: 'Título 2', h3: 'Título 3', h4: 'Título 4', h5: 'Título 5', h6: 'Título 6', p: 'Texto', a: 'Link', img: 'Imagem', video: 'Vídeo', section: 'Seção', div: 'Caixa', header: 'Topo', footer: 'Rodapé', nav: 'Menu', main: 'Conteúdo', ul: 'Lista', ol: 'Lista numerada', li: 'Item', button: 'Botão', form: 'Formulário', input: 'Campo', textarea: 'Campo longo', label: 'Rótulo', article: 'Artigo', aside: 'Lateral', fieldset: 'Grupo', legend: 'Pergunta', details: 'Pergunta', summary: 'Pergunta', select: 'Lista de opções', dialog: 'Janela', span: 'Trecho', hr: 'Divisor', body: 'Página', svg: 'Desenho', iframe: 'Incorporado', figure: 'Figura' };
