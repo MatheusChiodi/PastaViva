@@ -64,27 +64,30 @@ export const GEOMETRY = {
 // Superfície de planeta gerada por ruído, sem depender de imagem.
 export function planetTexture(c) {
   const W = 512, H = 256, seed = 7.3;
-  const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + seed) * 43758.5453; return s - Math.floor(s); };
+  // Os valores do ruído se repetem em pontos inteiros do espaço: cada um é calculado uma vez só.
+  const L = 88, M = 36, grade = new Float32Array(L * L * L).fill(-1);
+  const hash = (x, y, z) => { const k = ((x + M) * L + y + M) * L + z + M, g = grade[k]; if (g >= 0) return g; const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + seed) * 43758.5453; return (grade[k] = s - Math.floor(s)); };
   const noise = (x, y, z) => {
-    const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z);
-    const f = (v) => v * v * (3 - 2 * v), u = f(x - X), v = f(y - Y), w = f(z - Z);
-    const p = (i, j) => lerp(hash(X + i, Y + j, Z), hash(X + i, Y + j, Z + 1), w);
-    return lerp(lerp(p(0, 0), p(1, 0), u), lerp(p(0, 1), p(1, 1), u), v);
+    const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), a = x - X, b = y - Y, c = z - Z;
+    const u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), w = c * c * (3 - 2 * c);
+    const p = (i, j) => { const q = hash(X + i, Y + j, Z); return q + (hash(X + i, Y + j, Z + 1) - q) * w; };
+    const d = p(0, 0), e = p(0, 1), f = d + (p(1, 0) - d) * u; return f + (e + (p(1, 1) - e) * u - f) * v;
   };
   const a = new THREE.Color(tint(c.color, '#d9d4c7')), b = new THREE.Color(tint(c.color2, '#77718a')), mix = new THREE.Color();
+  const cores = Array.from({ length: 512 }, (_, i) => { mix.copy(b).lerp(a, i / 511).convertLinearToSRGB(); return [mix.r * 255, mix.g * 255, mix.b * 255]; });
   const make = () => Object.assign(document.createElement('canvas'), { width: W, height: H });
   const map = make(), bump = make();
   const mc = map.getContext('2d'), bc = bump.getContext('2d');
   const md = mc.createImageData(W, H), bd = bc.createImageData(W, H);
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-    const th = (i / W) * Math.PI * 2, ph = (j / H) * Math.PI;
-    const x = Math.sin(ph) * Math.cos(th) * 2, y = Math.cos(ph) * 2, z = Math.sin(ph) * Math.sin(th) * 2;
-    let n = 0, amp = 0.5, f = 1;
-    for (let o = 0; o < 5; o++) { n += noise(x * f + 9, y * f + 9, z * f + 9) * amp; amp *= 0.5; f *= 2.1; }
-    const t = THREE.MathUtils.smoothstep(n, 0.32, 0.62), k = (j * W + i) * 4;
-    mix.copy(b).lerp(a, t).convertLinearToSRGB();
-    md.data.set([mix.r * 255, mix.g * 255, mix.b * 255, 255], k);
-    bd.data.set([n * 255, n * 255, n * 255, 255], k);
+  const seno = Array.from({ length: W }, (_, i) => [Math.cos((i / W) * Math.PI * 2) * 2, Math.sin((i / W) * Math.PI * 2) * 2]);
+  for (let j = 0, k = 0; j < H; j++) {
+    const ph = (j / H) * Math.PI, sp = Math.sin(ph), y = Math.cos(ph) * 2;
+    for (let i = 0; i < W; i++, k += 4) {
+      const x = sp * seno[i][0], z = sp * seno[i][1]; let n = 0, amp = 0.5, f = 1;
+      for (let o = 0; o < 5; o++) { n += noise(x * f + 9, y * f + 9, z * f + 9) * amp; amp *= 0.5; f *= 2.1; }
+      const m = cores[Math.round(THREE.MathUtils.smoothstep(n, 0.32, 0.62) * 511)];
+      md.data[k] = m[0]; md.data[k + 1] = m[1]; md.data[k + 2] = m[2]; bd.data[k] = bd.data[k + 1] = bd.data[k + 2] = n * 255; md.data[k + 3] = bd.data[k + 3] = 255;
+    }
   }
   mc.putImageData(md, 0, 0); bc.putImageData(bd, 0, 0);
   const tm = new THREE.CanvasTexture(map); tm.colorSpace = THREE.SRGBColorSpace; tm.wrapS = THREE.RepeatWrapping;
@@ -109,9 +112,9 @@ export function liquid(c) {
 
 export function points(c, wave) {
   const n = Math.min(20000, num(c.count, wave ? 6000 : 2500));
-  let pos, side;
+  let pos, side, coluna;
   if (wave) {
-    side = Math.floor(Math.sqrt(n)); pos = new Float32Array(side * side * 3);
+    side = Math.floor(Math.sqrt(n)); pos = new Float32Array(side * side * 3); coluna = new Float32Array(side);
     for (let i = 0; i < side * side; i++) pos.set([((i % side) / side - 0.5) * 14, -1.1, (Math.floor(i / side) / side - 0.75) * 12], i * 3);
   } else {
     pos = new Float32Array(n * 3);
@@ -126,7 +129,9 @@ export function points(c, wave) {
   const m = new THREE.PointsMaterial({ color: tint(c.color, '#ffffff'), size: wave ? 0.045 : 0.05, map: new THREE.CanvasTexture(dot), alphaTest: 0.3, transparent: true });
   const mesh = new THREE.Points(g, m);
   const tick = wave ? (t) => {
-    for (let i = 0; i < side * side; i++) { const a = pos[i * 3], b = pos[i * 3 + 2]; pos[i * 3 + 1] = -1.1 + Math.sin(a * 0.9 + t) * 0.25 + Math.cos(b * 1.1 + t * 0.8) * 0.25; }
+    // A altura é a soma de uma onda por coluna e outra por linha.
+    for (let i = 0; i < side; i++) coluna[i] = Math.sin(pos[i * 3] * 0.9 + t) * 0.25 - 1.1;
+    for (let j = 0, k = 1; j < side; j++) { const l = Math.cos(pos[j * side * 3 + 2] * 1.1 + t * 0.8) * 0.25; for (let i = 0; i < side; i++, k += 3) pos[k] = coluna[i] + l; }
     g.attributes.position.needsUpdate = true;
   } : null;
   return { mesh, tick };
