@@ -117,11 +117,14 @@ function commitPage() {
   finishText(); S.page.syncHead(); S.folder.setText(S.page.path, S.page.html()); S.dirtyPage = false; ext.commit.forEach((f) => f());
 }
 
+/** Passa a página aberta para a pasta e deixa cada funcionalidade gerar os seus arquivos. */
+async function prepare() { commitPage(); for (const f of ext.save) await f(); }
+
 const save = guard(async () => {
   if (!S.folder || S.saving) return;
   finishText(); S.saving = true;
   try {
-    commitPage();
+    await prepare();
     const f = S.folder, pages = pagesList();
     const texts = await Promise.all(pages.map((p) => f.text(p)));
     const keep = new Set(); for (const t of texts) for (const m of t.matchAll(/data-e="([\w-]+)"/g)) keep.add(m[1]);
@@ -141,7 +144,7 @@ const save = guard(async () => {
   } finally { S.saving = false; syncBar(); if (S.left === 'files') renderLeft(); }
 });
 const download = guard(async () => {
-  commitPage();
+  await prepare();
   if (S.dirtyStyles) S.folder.setText(CSS_PATH, S.styles.text());
   for (const [file, code] of [[MOTOR_PATH, MOTOR], [MOTOR3D_PATH, MOTOR3D]]) if (!S.folder.has(file) && pagesList().some((p) => S.folder.textNow(p)?.includes(file))) S.folder.setText(file, code);
   const url = URL.createObjectURL(await S.folder.zip());
@@ -608,7 +611,7 @@ function pagePanel() {
     field('Título na aba', textIn(d.title, (v) => change(() => { d.title = v; }, { panels: false }))),
     field('Descrição para buscadores', h('textarea', { rows: 3, value: meta?.content || '', onchange: (e) => change(() => { let m = meta || d.head.querySelector('meta[name="description"]'); if (!m) { m = d.createElement('meta'); m.name = 'description'; d.head.append(m, '\n'); } m.content = e.target.value; }, { panels: false }) })),
     field('Idioma', textIn(d.documentElement.lang, (v) => change(() => { d.documentElement.lang = v; }, { panels: false }))),
-    h('div.pair', button('Estilo da página', null, () => { S.right = 'style'; select(d.body); }), button('Ver código', 'code', () => editFile(S.page.path)))];
+    h('div.pair', button('Estilo da página', null, () => { S.right = 'style'; select(d.body); }), button('Ver código', 'code', () => editFile(S.page.path))), ext.page.map((f) => f())];
 }
 
 /* ---------- painel de estilo ---------- */
@@ -767,4 +770,4 @@ if (embedded) {
 else recall().then((handle) => { if (handle) { const b = $('#last'); b.hidden = false; b.append(` ${handle.name}`); b.addEventListener('click', () => openLast(handle)); } });
 window.__pastaviva = S;
 
-export { keys, pinAt, poseDoc, hoverEl, S, $, h, icon, button, iconBtn, toast, dialog, confirmBox, prompt, codeBox, guard, field, textIn, selectIn, check, colorIn, devicesRow, change, remind, refresh, refreshCss, renderAll, renderFrame, renderPanels, renderLeft, renderRight, renderTools, syncBar, syncRows, select, setStyle, found, bucket, setWidth, layout, shown, source, fdoc, frame, viewFrame, stage, over, boxOf, setBox, poses, pinOf, nameOf, canType, isBox, insertHtml, autoSpot, addBlock, expand, freshIds, newId, importPage, openPage, commitPage, pagesList, rel, chooseFile, upload, addUpload, start, openPicker, save, download, undo, redo, duplicate, removeSel, shift, copySel, paste, toggleView, openView, closeView, startText, finishText, findDrop, showDrop, dropAt, beginDrag, endDrag, newPage, editFile, deleteFile, slug, selection, jumpTo, snap, isDirty, place, rewriteCss, putStyle, hex, DEVICES, RANGES, TRIGGERS, FONTS, GOOGLE, MOTOR, MOTOR3D };
+export { keys, pinAt, poseDoc, hoverEl, S, $, h, icon, button, iconBtn, toast, dialog, confirmBox, prompt, codeBox, guard, field, textIn, selectIn, check, colorIn, devicesRow, change, remind, refresh, refreshCss, renderAll, renderFrame, renderPanels, renderLeft, renderRight, renderTools, syncBar, syncRows, select, setStyle, found, bucket, setWidth, layout, shown, source, fdoc, frame, viewFrame, stage, over, boxOf, setBox, poses, pinOf, nameOf, canType, isBox, insertHtml, autoSpot, addBlock, expand, freshIds, newId, importPage, openPage, commitPage, pagesList, rel, chooseFile, upload, addUpload, start, openPicker, save, download, undo, redo, duplicate, removeSel, shift, copySel, paste, toggleView, openView, closeView, startText, finishText, findDrop, showDrop, dropAt, beginDrag, endDrag, newPage, editFile, deleteFile, prepare, slug, selection, jumpTo, snap, isDirty, place, rewriteCss, putStyle, hex, DEVICES, RANGES, TRIGGERS, FONTS, GOOGLE, MOTOR, MOTOR3D };
