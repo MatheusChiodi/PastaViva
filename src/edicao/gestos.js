@@ -289,5 +289,5 @@ let mostradas = null;
 const sel = document.getElementById('sel'); for (const g of sel.querySelectorAll('i')) g.addEventListener('pointerdown', (e) => { if (!e.button) g.dataset.d === 'rot' ? girar(e) : esticar(e, g.dataset.d); });
 ext.rendered.push(() => { const l = alcas(S.sel); mostradas = S.sel; for (const g of sel.querySelectorAll('i')) g.hidden = !l.includes(g.dataset.d); if (fdoc()?.head && S.page) { const id = S.sel && S.sel.localName !== 'body' && !eFaixa(S.sel) && !S.editing ? S.page.ids.get(S.sel) : null; pinta(fdoc(), 'mao', id ? `[data-eid="${id}"],[data-eid="${id}"] *{cursor:move}` : ''); } });
 // Em elemento pequeno, as alças cobririam o próprio conteúdo e atrapalhariam os dois cliques.
-ext.frame.push({ tick() { if (sel.hidden) return; const w = sel.offsetWidth, a = sel.offsetHeight; sel.classList.toggle('low', a < 34); sel.classList.toggle('fino', w < 44); sel.classList.toggle('escrevendo', !!S.editing); } });
+ext.frame.push({ tick() { if (sel.hidden) return; const w = sel.offsetWidth, a = sel.offsetHeight; sel.classList.toggle('low', a < 34); sel.classList.toggle('fino', w < 44); sel.classList.toggle('curto', w < 120 || a < 24); sel.classList.toggle('escrevendo', !!S.editing); } });
 export { esticar, moverLivre, levar, trocavel };
