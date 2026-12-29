@@ -28,7 +28,7 @@ function criar() {
 const olhar = (rx, rz, zoom = 1) => { const a = [D.rx, D.rz, D.zoom]; mover(420, (k) => { D.rx = lerp(a[0], rx, k); D.rz = lerp(a[1], rz, k); D.zoom = lerp(a[2], zoom, k); por(); }); };
 
 /* ---------- folhas ---------- */
-const copiar = (cs, para, lista) => { for (const p of lista) { const v = cs.getPropertyValue(p); if (v) para.style.setProperty(p, v); } };
+const copiar = (cs, para, lista) => { let t = ''; for (const p of lista) { const v = cs.getPropertyValue(p); if (v) t += `${p}:${v};`; } para.style.cssText += t; };
 function congela(n, win) {
   const c = document.importNode(n, true), de = [n, ...n.querySelectorAll('*')], para = [c, ...c.querySelectorAll('*')];
   de.forEach((x, i) => { const p = para[i], cs = win.getComputedStyle(x); if (i) copiar(cs, p, DENTRO); copiar(cs, p, COPIA); for (const a of [...p.attributes]) if (a.name.startsWith('data-') || a.name === 'id' || a.name === 'class' || a.name.startsWith('on')) p.removeAttribute(a.name); if (p.localName === 'a') p.removeAttribute('href'); });
@@ -46,14 +46,17 @@ function ler() {
     const r = n.getBoundingClientRect(), b = { x: r.left, y: r.top + sy, r: r.right, b: r.bottom + sy }; op *= +cs.opacity; if (op < 0.03) return;
     const some = cs.visibility === 'hidden', texto = [...n.childNodes].some((c) => c.nodeType === 3 && c.data.trim()), cena = n.hasAttribute('data-scene'), midia = MIDIA.has(n.localName), inteiro = texto || midia;
     if (!some && r.width > 0 && r.height > 0 && (inteiro || cena || visivel(cs)) && b.x < corte.r && b.r > corte.x && b.y < corte.b && b.b > corte.y) {
-      const w = n.offsetWidth || r.width, a = n.offsetHeight || r.height, x = (b.x + b.r - w) / 2, y = (b.y + b.b - a) / 2; let no, tela = null;
+      const w = n.offsetWidth || r.width, a = n.offsetHeight || r.height, x = (b.x + b.r - w) / 2, y = (b.y + b.b - a) / 2;
+      // A cópia só é feita quando a folha chega perto da tela: em página longa, a maioria nunca aparece.
+      const f = { x, y, w, h: a, op, el: source(n), tela: null, corte: null }; f.faz = () => { let no, tela = null;
       if (inteiro) no = congela(n, win); else { no = h('div'); copiar(cs, no, COPIA); }
       if (cena) { tela = n.querySelector('canvas'); const c = h('canvas'); no.append(c); tela = tela && { de: tela, c, cx: c.getContext('2d') }; }
       if (n.localName === 'video') { no.muted = true; no.play?.().catch(() => {}); }
       for (const p of ['transform', 'rotate', 'scale']) { const v = cs.getPropertyValue(p); if (v && v !== 'none') no.style.setProperty(p, v); }
+        f.tela = tela; if (tela) { tela.c.width = tela.de.width; tela.c.height = tela.de.height; } return no; };
       // Fica uma folha acima de tudo o que cobre, como na página.
       nivel = 0; for (const o of folhas) if (o.nivel >= nivel && o.x < x + w - 1 && o.x + o.w > x + 1 && o.y < y + a - 1 && o.y + o.h > y + 1) nivel = o.nivel; nivel++;
-      const f = { no, nivel, x, y, w, h: a, op, el: source(n), tela, corte: null };
+      f.nivel = nivel;
       const c = [corte.y - y, x + w - corte.r, y + a - corte.b, corte.x - x].map((v) => Math.max(0, v)); if (c.some((v) => v > 0.5)) f.corte = `inset(${c.map((v) => v + 'px').join(' ')})`;
       folhas.push(f);
     }
@@ -74,9 +77,9 @@ function fontes() {
 function montarFolhas() {
   fontes(); D.folhas = ler();
   for (const f of D.folhas) {
-    f.caixa = h('div.folha3d', { className: 'folha3d' + (f.nivel ? '' : ' base') }, f.no); f.no.classList.add('dentro');
+    f.caixa = h('div.folha3d', { className: 'folha3d' + (f.nivel ? '' : ' base') }, f.no); f.no?.classList.add('dentro');
     f.caixa.style.cssText = `left:${f.x}px;top:${f.y}px;width:${f.w}px;height:${f.h}px;opacity:${f.op}`; if (f.corte) f.caixa.style.clipPath = f.corte;
-    f.caixa.folha = f; if (f.tela) { f.tela.c.width = f.tela.de.width; f.tela.c.height = f.tela.de.height; }
+    f.caixa.folha = f;
   }
   mundo.replaceChildren(...D.folhas.map((f) => f.caixa)); mundo.style.width = S.width + 'px'; mundo.style.height = D.folhas[0].h + 'px'; D.alvo = null; marcar(); por();
 }
@@ -89,6 +92,7 @@ function por() {
   const y1 = meio - vista * 1.5, y2 = meio + vista * 1.5;
   for (const f of D.folhas) {
     const fora = f.nivel && (f.y > y2 || f.y + f.h < y1); if (fora !== f.fora) { f.fora = fora; f.caixa.style.display = fora ? 'none' : ''; } if (fora) continue;
+    if (!f.no) { f.no = f.faz(); f.no.classList.add('dentro'); f.caixa.append(f.no); }
     const e = f.ent ?? 1, z = f.nivel * D.vao / k * 0.62 * t + (1 - e) * (500 + f.nivel * 260);
     const v = `translateZ(${z.toFixed(1)}px)`; if (v !== f.v) f.caixa.style.transform = f.v = v; const o = f.op * Math.min(1, e * 2); if (o !== f.o) f.caixa.style.opacity = f.o = o;
   }

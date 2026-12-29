@@ -4,10 +4,12 @@ export const BUCKETS = ['pc', 'hover', 'tablet', 'celular'];
 const HEAD = '/* Criado pelo PastaViva. Cada data-e é um elemento da página. */';
 /** Estilo de variante ou estado. Chave: raiz|variante|estado|elemento de dentro (vazio quando é a própria raiz). */
 const ESTADOS = { mouse: ':is(:hover, [data-ver-estado="mouse"])', foco: ':is(:focus-visible, [data-ver-estado="foco"])', apertado: ':is(:active, [data-ver-estado="apertado"])' };
-const SEL_ESTADO = /^:is\(\[data-e="([\w-]+)"\], ?#e#e#e\)(?:\[data-variante="([^"]*)"\])?(?::is\(:[\w-]+, \[data-ver-estado="(\w+)"\]\)|\[data-estado~="([^"]*)"\])?(?: \[data-e="([\w-]+)"\])?$/;
+const SEL_ESTADO = /^(?::is\()?\[data-e="([\w-]+)"\](?:, ?#e#e#e|:not\(#e#e#e)\)(?:\[data-variante="([^"]*)"\])?(?::is\(:[\w-]+, \[data-ver-estado="(\w+)"\]\)|\[data-estado~="([^"]*)"\])?(?: \[data-e="([\w-]+)"\])?$/;
 export const chave = (raiz, variante, estado, dentro) => [raiz, variante || '', estado || '', dentro && dentro !== raiz ? dentro : ''].join('|');
-const seletor = (id) => { const [r, v, s, x] = id.split('|'); return `:is([data-e="${r}"], #e#e#e)${v ? `[data-variante="${v}"]` : ''}${s ? ESTADOS[s] || `[data-estado~="${s}"]` : ''}${x ? ` [data-e="${x}"]` : ''}`; };
-const SEL = /^:is\(\[data-e="([\w-]+)"\], ?#e#e\)(:hover)?$/;
+const seletor = (id) => { const [r, v, s, x] = id.split('|'); return `[data-e="${r}"]:not(#e#e#e)${v ? `[data-variante="${v}"]` : ''}${s ? ESTADOS[s] || `[data-estado~="${s}"]` : ''}${x ? ` [data-e="${x}"]` : ''}`; };
+// O :not(#e#e) dá força ao estilo do editor sem custo: o navegador descarta o seletor já no data-e.
+// Arquivos antigos usam :is([data-e="x"], #e#e), que ele precisa testar em todos os elementos da página.
+const SEL = /^(?::is\()?\[data-e="([\w-]+)"\](?:, ?#e#e|:not\(#e#e)\)(:hover)?$/;
 
 export class Styles {
   constructor() { this.rules = new Map(); this.extra = ''; }
@@ -61,7 +63,7 @@ export class Styles {
   text(keep) {
     const line = (id, b, hover = '') => {
       const r = this.rules.get(id)[b];
-      return r ? `${id.includes('|') ? seletor(id) : `:is([data-e="${id}"], #e#e)`}${hover} { ${Object.entries(r).map(([k, v]) => `${k}: ${v};`).join(' ')} }\n` : '';
+      return r ? `${id.includes('|') ? seletor(id) : `[data-e="${id}"]:not(#e#e)`}${hover} { ${Object.entries(r).map(([k, v]) => `${k}: ${v};`).join(' ')} }\n` : '';
     };
     const ids = [...this.rules.keys()].filter((id) => !keep || (id.includes('|') ? id.split('|').every((p, i) => (i !== 0 && i !== 3) || !p || keep.has(p)) : keep.has(id)));
     const all = (b, h) => ids.map((id) => line(id, b, h)).join('');

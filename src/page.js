@@ -136,7 +136,7 @@ const dropOwn = (root, page) => {
 export async function editHtml(page, folder, styles) {
   const root = page.annotated();
   dropOwn(root, page);
-  await rewrite(root, page, folder, 'b');
+  await rewrite(root, page, folder, 'b'); page.corpo = root.querySelector('body');
   const doc = root.ownerDocument, s = doc.createElement('style');
   const f = separarFontes(styles.text()); s.id = '__pastaviva_css'; s.textContent = await css(folder, f.css, CSS_PATH, 'b');
   const l = doc.createElement('link'); l.id = '__pastaviva_fontes'; l.rel = 'stylesheet'; if (f.href) l.setAttribute('href', f.href);

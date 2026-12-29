@@ -226,7 +226,27 @@ async function renderFrame() {
   // Quando o documento antigo morre, leva junto o desenho das cenas 3D que ainda estão nele.
   for (const { scene } of scenes.values()) if (scene.canvas) document.adoptNode(scene.canvas);
   await new Promise((ok) => { frame.addEventListener('load', ok, { once: true }); frame.srcdoc = html; });
-  wire(fdoc()); frame.contentWindow.scrollTo(0, y); mountScenes(); poses(); ext.frame.forEach((f) => f.loaded?.(html));
+  pintado = { d: fdoc(), corpo: S.page.corpo }; wire(fdoc()); frame.contentWindow.scrollTo(0, y); mountScenes(); poses(); ext.frame.forEach((f) => f.loaded?.(html));
+}
+let pintado = null; // a última cópia da página posta no #frame, sem o que a edição muda por cima
+const porId = (l) => { const m = new Map(); for (const n of l) { const k = n.getAttribute('data-eid'); if (!k || m.has(k)) return null; m.set(k, n); } return m; };
+/** Troca no #frame só os trechos que mudaram entre a cópia anterior e a nova. Devolve false quando não dá para casar as duas. */
+function remendar(vivo, velho, novo) {
+  const vivos = porId([...vivo.children].filter((n) => n.hasAttribute('data-eid'))), velhos = porId(velho.children); if (!vivos || !velhos || !porId(novo.children)) return false;
+  const d = vivo.ownerDocument, saida = [...novo.childNodes].map((n) => {
+    if (n.nodeType !== 1) return n; const k = n.getAttribute('data-eid'), v = vivos.get(k), o = velhos.get(k);
+    if (v && o && v.localName === n.localName) { if (o.isEqualNode(n)) return v; if (n.children.length && !n.matches('[data-scene],[data-ui],[data-form],[data-lista]') && o.cloneNode().isEqualNode(n.cloneNode()) && remendar(v, o, n)) return v; }
+    return d.importNode(n, true);
+  }), fica = new Set(saida);
+  for (const n of [...vivo.childNodes]) if (n.nodeType !== 3 && !fica.has(n)) n.remove();
+  let c = vivo.firstChild;
+  for (const n of saida) {
+    if (n.nodeType === 3) { if (c?.nodeType === 3) { if (c.data !== n.data) c.data = n.data; c = c.nextSibling; } else vivo.insertBefore(d.importNode(n), c); continue; }
+    while (c && c.nodeType === 3 && n !== c) { const x = c; c = c.nextSibling; x.remove(); }
+    if (n === c) c = c.nextSibling; else vivo.insertBefore(n.nodeType === 1 ? n : d.importNode(n), c);
+  }
+  while (c) { const x = c; c = c.nextSibling; x.remove(); }
+  return true;
 }
 async function refresh() {
   const mine = ++token, root = S.page.annotated();
@@ -235,15 +255,34 @@ async function refresh() {
   const d = fdoc(), next = root.querySelector('body'), y = frame.contentWindow.scrollY;
   for (const [a, b] of [[d.body, next], [d.documentElement, root]]) {
     for (const at of [...a.attributes]) if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
-    for (const at of b.attributes) a.setAttribute(at.name, at.value);
+    for (const at of b.attributes) if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value);
   }
-  d.body.replaceChildren(...d.importNode(next, true).childNodes);
+  if (pintado?.d !== d || !remendar(d.body, pintado.corpo, next)) d.body.replaceChildren(...d.importNode(next, true).childNodes);
+  pintado = { d, corpo: next };
   frame.contentWindow.scrollTo(0, y);
   await refreshCss(); mountScenes(); poses(); ext.frame.forEach((f) => f.refreshed?.());
 }
+/** Troca no CSS só as regras que mudaram. Sem isso, cada passo de um controle faria o navegador recalcular a página inteira. */
+function trocarRegras(s, t) {
+  const antigo = s.firstChild && s.firstChild === s.pvNo ? s.pvTexto : null; s.pvTexto = t; if (antigo === t) return true; if (antigo == null || !s.sheet) return false;
+  // Partes: o que vale para todos e, no fim, os @media de tablet e celular do editor. Cada regra ocupa uma linha.
+  const partes = (x) => { const l = x.split('\n'), out = [{ q: '', l: [] }]; for (const y of l) { if (/^@media \(max-width: \d+px\) \{$/.test(y)) out.push({ q: y, l: [] }); else if (y && y !== '}') out.at(-1).l.push(y); } return out; };
+  const a = partes(antigo), b = partes(t), sel = (y) => y.match(/^(\[data-e="[^{]*?) \{ .*\}$/)?.[1]; if (a.map((x) => x.q).join() !== b.map((x) => x.q).join()) return false;
+  const raiz = s.sheet.cssRules, fimTopo = raiz.length - (a.length - 1), feito = [];
+  for (let k = 0; k < a.length; k++) {
+    const x = a[k].l, y = b[k].l, onde = k ? raiz[fimTopo + k - 1] : s.sheet; if (k && `@media ${onde.media?.mediaText} {` !== a[k].q) return false;
+    let i = 0, f = 0; while (i < x.length && i < y.length && x[i] === y[i]) i++; if (i === x.length && i === y.length) continue;
+    while (f < x.length - i && f < y.length - i && x[x.length - 1 - f] === y[y.length - 1 - f]) f++;
+    const sai = x.slice(i, x.length - f), entra = y.slice(i, y.length - f), fim = (k ? onde.cssRules.length : fimTopo) - f, ini = fim - sai.length;
+    if (sai.length + entra.length > 80 || ini < 0 || !entra.every(sel) || !sai.every((r, n) => sel(r) && onde.cssRules[ini + n]?.selectorText === sel(r)) || (f && onde.cssRules[fim]?.selectorText !== sel(x[x.length - f]))) return false;
+    feito.push([onde, ini, sai.length, entra]);
+  }
+  for (const [onde, ini, n, entra] of feito.reverse()) { for (let q = 0; q < n; q++) onde.deleteRule(ini); entra.forEach((r, q) => onde.insertRule(r, ini + q)); }
+  return true;
+}
 async function refreshCss() {
   const f = separarFontes(S.styles.text()), t = await rewriteCss(S.folder, f.css, CSS_PATH, 'b'), s = fdoc()?.getElementById('__pastaviva_css'), l = fdoc()?.getElementById('__pastaviva_fontes');
-  if (s) s.textContent = t; if (l && f.href && l.getAttribute('href') !== f.href) l.setAttribute('href', f.href);
+  if (s && !trocarRegras(s, t)) { s.textContent = t; s.pvNo = s.firstChild; } if (l && f.href && l.getAttribute('href') !== f.href) l.setAttribute('href', f.href);
   ext.frame.forEach((x) => x.css?.(t, f.href));
 }
 
