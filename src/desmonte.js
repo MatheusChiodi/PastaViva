@@ -29,7 +29,7 @@ const olhar = (rx, rz, zoom = 1) => { const a = [D.rx, D.rz, D.zoom]; mover(420,
 
 /* ---------- folhas ---------- */
 const copiar = (cs, para, lista) => { let t = ''; for (const p of lista) { const v = cs.getPropertyValue(p); if (v) t += `${p}:${v};`; } para.style.cssText += t; };
-function congela(n, win) {
+export function congela(n, win) {
   const c = document.importNode(n, true), de = [n, ...n.querySelectorAll('*')], para = [c, ...c.querySelectorAll('*')];
   de.forEach((x, i) => { const p = para[i], cs = win.getComputedStyle(x); if (i) copiar(cs, p, DENTRO); copiar(cs, p, COPIA); for (const a of [...p.attributes]) if (a.name.startsWith('data-') || a.name === 'id' || a.name === 'class' || a.name.startsWith('on')) p.removeAttribute(a.name); if (p.localName === 'a') p.removeAttribute('href'); });
   c.querySelectorAll('script,style,link').forEach((x) => x.remove()); return c;
@@ -68,7 +68,7 @@ function ler() {
   return folhas;
 }
 /** As letras da página precisam existir também no editor. */
-function fontes() {
+export function fontes() {
   const d = fdoc(); let t = '';
   for (const s of d.styleSheets) try { for (const r of s.cssRules) if (r.type === 5) t += r.cssText; } catch { /* folha de outro endereço */ }
   let st = document.getElementById('desm-fontes'); if (!st) document.head.append(st = h('style', { id: 'desm-fontes' })); if (st.textContent !== t) st.textContent = t;

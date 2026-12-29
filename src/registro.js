@@ -45,8 +45,6 @@ export const ext = {
   right: [],
   /** Clique na página: (el, evento) => true se tratou */
   click: [],
-  /** Ajuste de medidas ao esticar: (el, largura, altura, lado) => [largura, altura]; e ao soltar: () => void */
-  resize: [], resized: [],
   /** Página em edição: { loaded(html), refreshed(), css(texto), posed(), tick() }, todos opcionais. tick roda a cada quadro */
   frame: [],
   /** Logo depois de ler o HTML de uma página: (document) => void */

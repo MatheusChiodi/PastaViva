@@ -21,9 +21,10 @@ export function nitidez() {
   };
 }
 
-/** Chama draw(agora) a cada quadro. No site publicado, só enquanto o elemento está perto da tela. */
+/** Chama draw(agora) a cada quadro. No site publicado, só enquanto o elemento está perto da tela.
+    No editor (sempre), para enquanto a pessoa arrasta algo, para a placa de vídeo não atrasar o mouse. */
 export function laco(host, draw, sempre) {
-  let raf = 0, morto = false; const passo = (t) => { raf = requestAnimationFrame(passo); draw(t); };
+  let raf = 0, morto = false; const passo = (t) => { raf = requestAnimationFrame(passo); if (!sempre || !window.__pausa3d) draw(t); };
   const liga = () => { if (!raf && !morto) raf = requestAnimationFrame(passo); }, para = () => { cancelAnimationFrame(raf); raf = 0; };
   let olho; if (sempre) liga(); else { olho = new IntersectionObserver((l) => (l.at(-1).isIntersecting ? liga() : para()), { rootMargin: '80px' }); olho.observe(host); }
   return () => { morto = true; para(); olho?.disconnect(); };

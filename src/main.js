@@ -10,6 +10,9 @@ import { MOTOR3D, carregar3d, tem3d, adiantar } from './tres.js';
 import './modulos.js';
 import { mapRefs } from './edicao/enderecos.js';
 import { expandir } from './pacote.js';
+import { acharAlvo, mostrarAlvo, levados } from './edicao/alvo.js';
+import { pegar, fotografar, assentar, contorno } from './edicao/gestos.js';
+import { trocarPor, inverter, escolherTroca } from './edicao/trocar.js';
 import { Versions, writeAll, adopt } from './edicao/versoes.js';
 import icons from 'virtual:icons';
 
@@ -393,7 +396,7 @@ const setBox = (el, b) => { el.style.transform = `translate(${b.x}px,${b.y}px)`;
   const n = shown(S.sel); const on = n && S.sel.localName !== 'body';
   selBox.hidden = !on;
   if (on) {
-    const b = boxOf(n); setBox(selBox, b);
+    const b = boxOf(n), q = contorno(n); setBox(selBox, q); if (q.a) selBox.style.transform += ` rotate(${q.a}deg)`;
     const tw = tools.offsetWidth, th = tools.offsetHeight, W = stage.clientWidth;
     let ty = b.y - th - 8; if (ty < S.off.y + 4) ty = Math.min(b.y + b.h + 8, stage.clientHeight - th - 8); if (b.y < S.off.y && b.y + b.h > stage.clientHeight - th) ty = S.off.y + 8;
     tools.style.transform = `translate(${Math.max(6, Math.min(b.x, W - tw - 6))}px,${Math.max(S.off.y + 4, ty)}px)`;
@@ -423,6 +426,7 @@ function renderTools() {
 }
 
 /* ---------- eventos dentro da página ---------- */
+const soFoto = (e) => [...e.dataTransfer.items].some((i) => i.kind === 'file' && i.type.startsWith('image/'));
 function wire(d) {
   hoverEl = null;
   d.addEventListener('mousemove', (e) => { hoverEl = source(e.target); S.itemOver = e.target.closest?.('[data-item]')?.getAttribute('data-item'); });
@@ -433,12 +437,13 @@ function wire(d) {
   d.addEventListener('submit', (e) => e.preventDefault());
   d.addEventListener('keydown', keys);
   ext.wire.forEach((f) => f(d));
-  d.addEventListener('dragover', (e) => { if (!S.drag && !e.dataTransfer.types.includes('Files')) return; e.preventDefault(); showDrop(findDrop(e.target, e.clientX, e.clientY)); });
+  d.addEventListener('dragover', (e) => { if (!S.drag && !e.dataTransfer.types.includes('Files')) return; e.preventDefault(); showDrop(findDrop(e.target, e.clientX, e.clientY, { foto: soFoto(e) })); });
   d.addEventListener('dragleave', (e) => { if (!e.relatedTarget) showDrop(null); });
   d.addEventListener('drop', guard(async (e) => {
-    e.preventDefault(); const at = findDrop(e.target, e.clientX, e.clientY); showDrop(null);
+    e.preventDefault(); let at = findDrop(e.target, e.clientX, e.clientY, { foto: soFoto(e) }); showDrop(null);
     if (S.drag) return dropAt(at);
-    for (const file of e.dataTransfer.files) { const p = addUpload(file); await insertHtml(IMAGE.test(p) ? imgTag(p) : VIDEO.test(p) ? videoTag(p) : (await ask(ext.file, p)) || '', at); }
+    if (at?.where === 'troca') return trocarPor(at.el, addUpload([...e.dataTransfer.files].find((f) => f.type.startsWith('image/'))));
+    for (const file of e.dataTransfer.files) { const p = addUpload(file); await insertHtml(IMAGE.test(p) ? imgTag(p) : VIDEO.test(p) ? videoTag(p) : (await ask(ext.file, p)) || '', at || autoSpot()); if (S.sel) at = { el: S.sel, where: 'after' }; }
   }));
 }
 const INLINE = new Set(['b', 'strong', 'i', 'em', 'u', 's', 'a', 'span', 'br', 'small', 'mark', 'sub', 'sup', 'code', 'svg', 'img', 'abbr', 'time', 'wbr']);
@@ -463,34 +468,20 @@ function finishText() {
 /* ---------- adicionar, mover, remover ---------- */
 const BOXES = new Set(['div', 'section', 'main', 'header', 'footer', 'nav', 'article', 'aside', 'form', 'figure', 'ul', 'ol', 'li', 'body', 'label', 'a', 'td']);
 const isBox = (el) => BOXES.has(el.localName) && !el.hasAttribute('data-scene') && !(canType(el) && el.textContent.trim());
-function findDrop(target, x, y) {
-  let el = source(target) || S.page.doc.body;
-  if (S.drag?.move?.contains(el)) el = S.drag.move.parentElement;
-  const n = shown(el); if (!n) return null;
-  if (el.localName === 'body' || el.localName === 'html') return { el: S.page.doc.body, where: 'inside' };
-  const r = n.getBoundingClientRect(), cs = frame.contentWindow.getComputedStyle(n.parentElement);
-  const row = (cs.display.includes('flex') && cs.flexDirection.startsWith('row')) || (cs.display === 'grid' && cs.gridTemplateColumns.split(' ').length > 1);
-  const t = row ? (x - r.left) / r.width : (y - r.top) / r.height;
-  if (isBox(el)) { const edge = Math.min(0.25, 24 / (row ? r.width : r.height)); if (t > edge && t < 1 - edge) return { el, where: 'inside' }; }
-  return { el, where: t < 0.5 ? 'before' : 'after', row };
-}
-function showDrop(d) {
-  dropLine.hidden = !d; if (!d) return;
-  const n = shown(d.el); if (!n) return; const b = boxOf(n);
-  dropLine.className = d.where === 'inside' ? 'in' : '';
-  if (d.where === 'inside') setBox(dropLine, b);
-  else if (d.row) setBox(dropLine, { x: b.x + (d.where === 'after' ? b.w : 0) - 2, y: b.y, w: 4, h: b.h });
-  else setBox(dropLine, { x: b.x, y: b.y + (d.where === 'after' ? b.h : 0) - 2, w: b.w, h: 4 });
-}
+const findDrop = acharAlvo, showDrop = mostrarAlvo;
 const place = (node, d) => { if (d.where === 'inside') { const last = d.el.localName === 'body' ? [...d.el.children].find((c, i, all) => all.slice(i).every((x) => x.localName === 'script')) : null; d.el.insertBefore(node, last || null); } else d.el[d.where](node); };
-function beginDrag(e, drag) { S.drag = drag; e.dataTransfer.setData('text/plain', 'pastaviva'); e.dataTransfer.effectAllowed = 'copyMove'; setTimeout(() => { S.dragging = !!S.drag; }); }
+function beginDrag(e, drag) { pegar(e, drag); }
 function endDrag() { S.drag = null; S.dragging = false; showDrop(null); }
-const dropAt = guard(async (d) => {
-  const drag = S.drag; endDrag(); if (!d) return;
+/** Solta o que está sendo arrastado. de: onde a cópia que seguia o mouse estava, para a chegada ser suave. */
+const dropAt = guard(async (d, de) => {
+  const drag = S.drag, all = levados(); endDrag(); if (!d) return;
+  if (d.where === 'troca') { if (drag.move) return inverter(drag.move, d.el); const src = new DOMParser().parseFromString(drag.html, 'text/html').querySelector('img')?.getAttribute('src'); return src && trocarPor(d.el, resolve(S.page.path, src)); }
   if (drag.block) return addBlock(drag.block, d);
   if (drag.html) return insertHtml(drag.html, d);
-  const all = drag.move && (selection().includes(drag.move) ? selection().filter((x, i, l) => !l.some((y) => y !== x && y.contains(x))) : [drag.move]);
-  if (all && !all.some((x) => x.contains(d.el))) await change(() => { let at = d; for (const x of all) { place(x, at); at = { el: x, where: 'after' }; } });
+  if (!all.length || all.some((x) => x.contains(d.el))) return;
+  const antes = fotografar([d.where === 'inside' ? d.el : d.el.parentElement, ...all.map((x) => x.parentElement)]);
+  await change(() => { let at = d; for (const x of all) { place(x, at); at = { el: x, where: 'after' }; } });
+  assentar(antes, all.length === 1 && S.page.ids.get(all[0]), de);
 });
 /** Onde um bloco novo entra quando a pessoa só clica nele. */
 function autoSpot(kind) {
@@ -546,17 +537,6 @@ function keys(e) {
   if (map[k]) { if (k === 'enter' && e.target.localName === 'button') return; e.preventDefault(); map[k](); }
 }
 document.addEventListener('keydown', keys);
-
-for (const g of selBox.querySelectorAll('i')) g.addEventListener('pointerdown', (e) => {
-  e.preventDefault(); const el = S.sel, n = shown(el), r = n.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, dir = g.dataset.d; document.body.classList.add('dragging');
-  const move = (ev) => {
-    let w = Math.max(8, Math.round(r.width + (ev.clientX - x0) / S.scale)), v = Math.max(8, Math.round(r.height + (ev.clientY - y0) / S.scale));
-    if (!ev.ctrlKey) for (const f of ext.resize) [w, v] = f(el, w, v, dir);
-    if (dir !== 's') setStyle(el, 'width', w + 'px', 'resize'); if (dir !== 'e') setStyle(el, 'height', v + 'px', 'resize');
-  };
-  const up = () => { document.body.classList.remove('dragging'); removeEventListener('pointermove', move); removeEventListener('pointerup', up); ext.resized.forEach((f) => f()); syncRows(); };
-  addEventListener('pointermove', move); addEventListener('pointerup', up);
-});
 
 /* ---------- arquivos ---------- */
 const slug = (n) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.-]+/g, '-').toLowerCase();
@@ -790,8 +770,7 @@ function contentPanel(el) {
   const ligado = (k) => (el.getAttribute('data-liga') || '').includes(`"${k}"`);
   if (t === 'a' && !ligado('href')) out.push(field('Leva para', textIn(el.getAttribute('href'), (v) => setAttr(el, 'href', v), { list: 'links' }), 'Página, #seção, site ou mailto:'), h('datalist', { id: 'links' }, [...visiblePages().map(rel), ...[...S.page.doc.querySelectorAll('body [id]')].map((x) => '#' + x.id)].map((v) => h('option', { value: v }))), check('Abrir em outra aba', el.getAttribute('target') === '_blank', (v) => setAttr(el, 'target', v ? '_blank' : '')));
   if ((t === 'img' && !ligado('src')) || t === 'video') {
-    const re = t === 'img' ? [IMAGE, 'image/*', 'imagem'] : [VIDEO, 'video/*', 'vídeo'];
-    out.push(A('Endereço', 'src'), button('Trocar arquivo', t === 'img' ? 'image' : 'video', guard(async () => { const p = await chooseFile(...re); if (p) await change(() => { el.setAttribute('src', rel(p)); el.removeAttribute('srcset'); }); })));
+    out.push(A('Endereço', 'src'), button('Trocar arquivo', t === 'img' ? 'image' : 'video', () => escolherTroca(el)));
     if (t === 'img') out.push(A('Descrição da imagem', 'alt', 'Lida por quem não vê a imagem.'));
     else out.push(...[['controls', 'Mostrar controles'], ['autoplay', 'Tocar sozinho'], ['muted', 'Sem som'], ['loop', 'Repetir']].map(([k, n]) => check(n, el.hasAttribute(k), (v) => setAttr(el, k, v))));
   }
