@@ -18,6 +18,6 @@ export const aoUsar = (importa) => async () => { try { return await importa(); }
 export function adiantar() {
   const c = navigator.connection, lista = window.__pedacos || []; if (!lista.length || c?.saveData || /2g|3g/.test(c?.effectiveType || '')) return;
   const folga = window.requestIdleCallback || ((f) => setTimeout(f, 200)); let i = 0;
-  const anda = () => { if (i < lista.length) fetch(lista[i++], { priority: 'low' }).then((r) => r.arrayBuffer()).then(() => folga(anda), () => {}); };
+  const anda = () => { if (i < lista.length) fetch('/a/' + lista[i++], { priority: 'low' }).then((r) => r.arrayBuffer()).then(() => folga(anda), () => {}); };
   setTimeout(() => folga(anda), 2500);
 }

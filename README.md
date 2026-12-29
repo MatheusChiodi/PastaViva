@@ -2,8 +2,8 @@
 
 Editor visual de sites que abre uma pasta do computador e grava nela. Funciona no Chrome e no Edge: https://pastaviva.vercel.app
 
-- `npm install` e `npm run build` geram `dist/pastaviva.html`.
-- `CHROME=/caminho/do/chrome npm test` roda os testes em um navegador real. `ONLY=pasta` roda um só. Os testes ficam em `test/casos/`, um arquivo por funcionalidade.
+- `npm install` e `npm run build` geram `dist/index.html`, em partes (é a versão que vai ao ar), e `dist/pastaviva.html`, inteira em um arquivo só. O 3D, os estúdios e os leitores de modelo só são baixados quando usados: veja `src/tres.js` (`carregar3d()` antes de usar `window.PastaViva3D`, `aoUsar()` para telas grandes).
+- `CHROME=/caminho/do/chrome npm test` roda os testes em um navegador real. `ONLY=pasta` roda um só e `ARQUIVO=1` testa a versão de um arquivo só. Os testes ficam em `test/casos/`, um arquivo por funcionalidade.
 - O envio para `main` publica na Vercel. `dist/` não vai para o repositório.
 
 Na pasta do site, o editor cria `pastaviva/`: `estilos.css` (estilos por aparelho), `motor.js` (animações), `motor-3d.js` (three.js), `interativo.js` e `interativo.css` (componentes, formulários e lógica), `letras-3d.js` (fontes do texto 3D, só quando há texto), `listas.js` (busca, filtros e páginas das listas), `rascunhos/` (itens que ainda não vão ao ar), `originais/` (cópia de cada arquivo antes da primeira gravação), `site.json` (nome, endereço, loja, idiomas e redirecionamentos), `idiomas/` (traduções), `loja.js` e `site.js` (loja e visitas, só se usados) e `versoes/` (histórico e lixeira, fora do ZIP e ignorados pelo Git).
@@ -16,6 +16,8 @@ Ao salvar, cada arquivo só é trocado depois de copiado para `versoes/`. Apagar
 | `src/main.js` | Tela, seleção, painéis, salvar |
 | `src/edicao/` | Busca (Ctrl+K), camadas, seleção múltipla, guias, páginas e imagens, histórico e rascunho |
 | `src/site/` | Botão Publicar: Vercel, Netlify e GitHub Pages, buscadores, idiomas, loja, visitas e cookies. `motor-loja.js` e `motor-site.js` vão junto com o site publicado. As chaves de acesso ficam só no navegador (IndexedDB), nunca na pasta |
+| `src/app/` | Interface de celular e tablet em pé (`body.app`): barras, folha que sobe, ferramentas de toque, gestos, tela inicial e instalação. Os sites salvos no celular ficam no armazenamento do próprio navegador (OPFS), em `sites/` |
+| `recursos/sw.js`, `recursos/app.webmanifest`, `recursos/icones/` | Aplicativo instalável e abertura sem internet |
 | `src/barra.js` | Recolhe os botões da barra quando falta espaço |
 | `src/aparelhos.js` | PC, tablet e celular juntos na tela e painel de revisão |
 | `src/revisao.js` | Encontra problemas em cada aparelho e testa a correção |

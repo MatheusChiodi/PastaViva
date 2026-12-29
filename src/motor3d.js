@@ -80,8 +80,8 @@ export function mount(el, opts = {}) {
       camera.aspect = w / h; camera.updateProjectionMatrix();
     }
     const target = s.on ? (opts.progress?.(host) ?? window.PastaViva.progress(host, s.range)) : 0;
-    p = p == null ? target : p + (target - p) * 0.12;
-    mouse.x += (mouse.tx - mouse.x) * 0.06; mouse.y += (mouse.ty - mouse.y) * 0.06;
+    p = p == null ? target : p + (target - p) * (1 - 0.88 ** (dt * 60));
+    const km = 1 - 0.94 ** (dt * 60); mouse.x += (mouse.tx - mouse.x) * km; mouse.y += (mouse.ty - mouse.y) * km;
     // Em telas em pé a câmera recua para o objeto caber na largura.
     const dist = (isPoints ? 5 : 5.6) * (isPoints ? 1 : Math.max(1, 0.85 / camera.aspect));
     const half = Math.tan((camera.fov * Math.PI) / 360) * dist;

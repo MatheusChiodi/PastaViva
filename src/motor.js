@@ -253,7 +253,7 @@
         const medir = () => { const s = el.getBoundingClientRect(); pecas.forEach((c, i) => { c.style.transform = base[i]; const r = c.getBoundingClientRect(); c.style.transformOrigin = `${s.left + s.width / 2 - r.left}px ${s.top + s.height / 2 - r.top}px`; }); cur = null; };
         let cur = null; medir(); listen(win, { resize: medir, load: medir });
         tick.push(() => {
-          const alvo = 1 - clamp(progress(el, 'entrada')), passo = cur == null ? alvo : cur + (alvo - cur) * 0.12, novo = Math.abs(alvo - passo) < 0.002 ? alvo : passo; if (cur != null && Math.abs(novo - cur) < 0.0002) return; cur = novo; const k = cur < 0.001 ? 0 : cur;
+          const alvo = 1 - clamp(progress(el, 'entrada')), passo = cur == null ? alvo : cur + (alvo - cur) * parte(0.12), novo = Math.abs(alvo - passo) < 0.002 ? alvo : passo; if (cur != null && Math.abs(novo - cur) < 0.0002) return; cur = novo; const k = cur < 0.001 ? 0 : cur;
           pecas.forEach((c, i) => { c.style.transform = k ? `perspective(1800px) rotateX(${52 * k}deg) rotateZ(${-30 * k}deg) translateZ(${(i + 1) * vao * k}px) ${base[i]}` : base[i]; });
           return Math.abs(alvo - cur) > 0.0002;
         });
@@ -276,7 +276,7 @@
       let cur = null, posto = null;
       tick.push(() => {
         const target = clamp((progress(el, m.range) - from) / Math.max(0.001, to - from));
-        cur = cur == null || m.smooth === false ? target : cur + (target - cur) * 0.14;
+        cur = cur == null || m.smooth === false ? target : cur + (target - cur) * parte(0.14);
         if (Math.abs(target - cur) < 0.0005) cur = target;
         const span = 1 + lag * (parts.length - 1);
         if (cur !== posto) { posto = cur; depois.push(() => anims.forEach((a, i) => { a.currentTime = clamp(cur * span - lag * i) * 1000; })); }
@@ -319,13 +319,17 @@
       undo.push(() => { for (const [k, f] of Object.entries(events)) el.removeEventListener(k, f); anims.forEach((a) => a.cancel()); });
     }
 
-    function update() {
+    // A suavidade segue o relógio, e não a contagem de quadros: em um aparelho lento o movimento chega no mesmo tempo.
+    let quadro = 1, antes = 0;
+    const parte = (k) => 1 - (1 - k) ** quadro;
+    function update(agora) {
+      const d = agora - antes; antes = agora || 0; quadro = d > 0 && d < 400 ? Math.max(0.2, d / 16.7) : 1;
       raf = 0;
       let more = false;
       // Primeiro todas as medidas, depois todas as mudanças: assim a página é medida uma vez só por quadro.
       tick = tick.filter((f) => { const v = f(); if (v === true) more = true; return v !== FIM; });
       const l = depois; depois = []; for (const f of l) f();
-      if (more) request();
+      if (more) request(); else antes = 0;
     }
     const request = () => { if (!raf) raf = win.requestAnimationFrame(update); };
     const restart = () => { undo.reverse().forEach((f) => f()); undo = []; tick = []; depois = []; setup(); };

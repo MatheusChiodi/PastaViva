@@ -61,13 +61,19 @@ const saidas = web.metafile.outputs, [entrada, dados] = Object.entries(saidas).f
 const junto = new Set(); (function anda(f) { for (const i of saidas[f].imports) if (i.kind === 'import-statement' && !junto.has(i.path)) { junto.add(i.path); anda(i.path); } })(entrada);
 const fonte = Object.keys(saidas).find((f) => f.endsWith('.woff2'));
 const depois = [url3d, urlLetras, ...Object.keys(saidas).filter((f) => f.endsWith('.js') && f !== entrada && !junto.has(f)).map(end)];
-await writeFile('dist/index.html', pagina({
+const aberta = pagina({
   estilo: `<link rel="preload" as="font" type="font/woff2" href="${end(fonte)}" crossorigin>\n${[...junto].map((f) => `<link rel="modulepreload" href="${end(f)}">\n`).join('')}<script type="module" src="${end(entrada)}"></script>\n<link rel="stylesheet" href="${end(dados.cssBundle)}">`,
-  codigo: `<script type="text/plain" id="rt-letras" data-src="${urlLetras}"></script>\n<script type="text/plain" id="rt-motor3d" data-src="${url3d}"></script>\n<script>window.__pedacos = ${JSON.stringify(depois)}</script>`,
-}));
+  codigo: `<script type="text/plain" id="rt-letras" data-src="${urlLetras}"></script>\n<script type="text/plain" id="rt-motor3d" data-src="${url3d}"></script>\n<script>window.__pedacos = ${JSON.stringify(depois.map((f) => f.slice(3)))}</script>`,
+});
+await writeFile('dist/index.html', aberta);
 // Recorte automático de fundo: fica fora do editor e só é baixado quando a pessoa usa.
 await mkdir('dist/recorte', { recursive: true });
 const ort = 'node_modules/onnxruntime-web/dist/';
 for (const [a, b] of [[ort + 'ort.wasm.min.mjs', 'ort.mjs'], [ort + 'ort-wasm-simd-threaded.mjs'], [ort + 'ort-wasm-simd-threaded.wasm'], ['recursos/u2netp.onnx'], ['recursos/LEIAME.txt']]) await copyFile(a, 'dist/recorte/' + (b || a.split('/').pop()));
+// Aplicativo instalável: ícones, manifesto e o que abre sem internet.
+await mkdir('dist/icones', { recursive: true });
+for (const f of await readdir('recursos/icones')) await copyFile('recursos/icones/' + f, 'dist/icones/' + f);
+await copyFile('recursos/app.webmanifest', 'dist/app.webmanifest');
+await writeFile('dist/sw.js', (await readFile('recursos/sw.js', 'utf8')).replace('{{versao}}', createHash('sha256').update(aberta).digest('hex').slice(0, 10)));
 const kb = (l) => (l.reduce((a, f) => a + saidas[f].bytes, 0) / 1e3).toFixed(0);
 console.log(`dist/index.html abre com ${kb([entrada, ...junto])} KB de código e ${kb([dados.cssBundle])} KB de estilo; dist/pastaviva.html ${(html.length / 1e6).toFixed(2)} MB, ${Object.keys(icons).length} ícones`);
