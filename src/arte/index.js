@@ -22,7 +22,7 @@ async function comFoto(blob, op) { const im = await prepararFoto(blob), k = 'fot
 const abrirArte = guard(async (p) => { const r = await lerSvg(await S.folder.text(p)); if (!r) return toast('Esse SVG não foi feito no estúdio.', true); await abrirEstudio({ ...r, base: semExt(p), nome: basename(semExt(p)), aba: 'camadas' }); });
 
 const artes = () => S.folder.list(/^artes\/.*\.svg$/i);
-ext.add.push(() => h('section.arte-add', h('h3', 'Arte livre'), h('button.arte-abre', { type: 'button', onclick: () => novaArte(1080, 1350) }, h('span.arte-papel', { 'aria-hidden': 'true' }), h('span', h('strong', 'Abrir o estúdio de arte'), h('small', 'Posts, banners, logotipos e fotos'))),
+ext.inicioAdd.push(() => h('section.arte-add', h('h3', 'Arte livre'), h('button.arte-abre', { type: 'button', onclick: () => novaArte(1080, 1350) }, h('span.arte-papel', { 'aria-hidden': 'true' }), h('span', h('strong', 'Abrir o estúdio de arte'), h('small', 'Posts, banners, logotipos e fotos'))),
   h('div.arte-tams', [['Banner', 1920, 640], ['Story', 1080, 1920], ['Logotipo', 1000, 1000, '']].map(([n, w, a, bg]) => h('button', { type: 'button', title: `${w} × ${a}`, onclick: () => novaArte(w, a, bg === '' ? { bg } : {}) }, n))),
   artes().length > 0 && h('div.arte-minhas', artes().slice(0, 12).map((p) => { const b = h('button', { type: 'button', title: `Editar ${basename(semExt(p))}`, 'aria-label': `Editar a arte ${basename(semExt(p))}`, onclick: () => abrirArte(p) }); S.folder.url(p).then((u) => u && b.append(h('img', { src: u, alt: '' }))); return b; }))));
 const eImagem = (el) => el?.localName === 'img';

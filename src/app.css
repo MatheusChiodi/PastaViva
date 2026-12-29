@@ -116,5 +116,6 @@ summary[data-n]:not([data-n=""]):after{content:attr(data-n);font-weight:600;font
 #bar .folder{min-width:86px}#bar .group select{min-width:112px}
 @media (max-width:1240px){#app{grid-template-columns:290px minmax(0,1fr) 276px}.recolhida #app{grid-template-columns:62px minmax(0,1fr) 276px}}
 @media (max-width:860px){#app,.recolhida #app{grid-template-columns:minmax(0,1fr)}.recolhida #left .scroll{display:block}#bar .folder,#bar .group select{min-width:0}}
-.blocks .grid:has(>:nth-child(4):last-child):not(:has(.visto)){grid-template-columns:repeat(4,minmax(0,1fr))}
+.blocks .grid button:not(.visto){height:auto;min-height:62px;padding:7px 3px}
+.blocks .grid:has(>:nth-child(4):last-child):not(:has(.visto)){grid-template-columns:1fr 1fr}.blocks .grid:has(>:nth-child(4):last-child):not(:has(.visto)) button{flex-direction:row;justify-content:flex-start;gap:8px;min-height:40px;padding:4px 9px;text-align:left}
 #left .pair button{gap:4px;padding:0 4px;font-size:12.5px;white-space:nowrap}

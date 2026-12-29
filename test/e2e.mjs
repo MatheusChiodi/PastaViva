@@ -34,6 +34,7 @@ async function openSite(page, files = site) {
   await page.click('#open'); const volta = page.locator('dialog button', { hasText: 'Descartar' }); await page.locator('.ready #bar select').first().or(volta).first().waitFor(); if (await volta.count()) await volta.click(); await page.waitForSelector('.ready #bar select'); await page.waitForTimeout(400);
 }
 const block = (p, n) => p.locator(`.blocks button:has(span:text-is("${n}"))`);
+const parte = process.env.PARTE?.split('/').map(Number);
 const F = (p) => p.frameLocator('#frame'), V = (p) => p.frameLocator('#view');
 const css = (loc, prop) => loc.evaluate((e, k) => getComputedStyle(e).getPropertyValue(k), prop);
 const row = (p, label, sec) => p.locator('#right details', { has: p.locator('summary', { hasText: new RegExp(`^${sec}$`) }) }).locator('.srow', { has: p.locator(`span:text-is("${label}")`) });
@@ -43,6 +44,7 @@ const read = (p, f) => p.evaluate((f) => disk.read(f), f);
 
 const kit = { F, V, css, row, setRow, read, block, openSite, ok, test, site, PNG, shots, url, browser, createServer, readFile, mkdir };
 for (const f of (await readdir(new URL('casos/', import.meta.url))).sort()) (await import(`./casos/${f}`)).default(kit);
+if (parte) for (const l of [tests, heavy]) l.splice(0, l.length, ...l.filter((_, i) => i % parte[1] === parte[0] - 1));
 const drain = async (list) => { while (list.length) { const t = list.shift(), lines = []; await log.run(lines, () => run(t)); console.log(lines.join('\n')); } };
 await Promise.all([drain(tests), drain(tests), drain(tests)]);
 await drain(heavy);

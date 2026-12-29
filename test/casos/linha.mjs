@@ -48,6 +48,6 @@ export default ({ test, ok, openSite, F, V, css, block, read, shots }) => {
     ok('letreiro repete o conteúdo', (await V(p).locator('#letreiro > span > span').count()) > 2);
     await V(p).locator('#embaralhar').scrollIntoViewIfNeeded(); await p.waitForTimeout(900); ok('letras terminam certas', (await V(p).locator('#embaralhar').innerText()) === 'Decifrar isto');
     await V(p).locator('#luz').hover({ position: { x: 50, y: 50 } }); await p.waitForTimeout(500); ok('luz acende', (await css(V(p).locator('#luz > span'), 'opacity')) === '1');
-    await V(p).locator('#fundo').evaluate((e) => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(1000); ok('fundo da página troca', (await css(V(p).locator('body'), 'background-color')) === 'rgb(255, 0, 0)', await css(V(p).locator('body'), 'background-color'));
+    await V(p).locator('#fundo').evaluate((e) => e.scrollIntoView({ block: 'center' })); for (let i = 0; i < 30 && (await css(V(p).locator('body'), 'background-color')) !== 'rgb(255, 0, 0)'; i++) await p.waitForTimeout(200); ok('fundo da página troca', (await css(V(p).locator('body'), 'background-color')) === 'rgb(255, 0, 0)', await css(V(p).locator('body'), 'background-color'));
   });
 };
