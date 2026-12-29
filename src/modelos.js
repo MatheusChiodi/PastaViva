@@ -51,12 +51,12 @@ export function miniatura(m, largura = 1280) {
 export const comPasseio = (b, mini) => { b.addEventListener('pointerenter', () => mini.passear(true)); b.addEventListener('pointerleave', () => mini.passear(false)); b.addEventListener('focus', () => mini.passear(true)); b.addEventListener('blur', () => mini.passear(false)); return b; };
 
 /** Prévia em tamanho real, com animações e 3D. */
-export const verModelo = guard(async (m) => {
+export const verModelo = guard(async (m, aoUsar) => {
   const { page, styles, folder } = montar(m), f = h('iframe', { sandbox: 'allow-scripts allow-forms', title: `Prévia do modelo ${m.nome}` }), palco = h('div.palco', f); let w = 1280;
   const cabe = () => { const k = Math.min(1, palco.clientWidth / w), alt = Math.min(palco.clientHeight / k, w < 500 ? 844 : 9999); f.style.cssText = `width:${w}px;height:${alt}px;transform:translateX(-50%) scale(${k * (w < 500 ? Math.min(1, palco.clientHeight / 844) : 1)})`; };
   const d = h('dialog.previa', { 'aria-label': `Modelo ${m.nome}`, onclose: () => { ro.disconnect(); d.remove(); } }), ro = new ResizeObserver(cabe);
   const larg = [['PC', 'monitor', 1280], ['Celular', 'smartphone', 390]].map(([n, ic, v]) => iconBtn(`Ver no ${n}`, ic, (e) => { w = v; larg.forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); cabe(); }, { 'aria-pressed': String(v === w) }));
-  d.append(h('header', h('div', h('h2', m.nome), h('span', m.para)), h('div.group', larg, button('Usar este modelo', null, async () => { d.close(); await usarModelo(m); }, '.primary'), iconBtn('Fechar', 'x', () => d.close()))), palco);
+  d.append(h('header', h('div', h('h2', m.nome), h('span', m.para)), h('div.group', larg, button('Usar este modelo', null, async () => { d.close(); aoUsar?.(); await usarModelo(m); }, '.primary'), iconBtn('Fechar', 'x', () => d.close()))), palco);
   document.body.append(d); d.showModal(); ro.observe(palco); cabe();
   f.srcdoc = await viewHtml(page, folder, styles, MOTOR);
 });
