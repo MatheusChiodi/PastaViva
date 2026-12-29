@@ -69,14 +69,15 @@ ext.right.push((el) => {
       atual && check(`Mudar só a variante ${atual}`, E.so, (x) => { E.so = x; poses(); renderRight(); }));
   }
   const nomes = estadosDe(alvo);
-  out.push(h('div.chips', { role: 'group', 'aria-label': 'Estado' }, chip('Normal', !E.estado && !S.hover, () => por('')), PSEUDO.map(([k, n]) => chip(n, E.estado === k || (k === 'mouse' && S.hover), () => por(k), temEstilo(r, v, k) || (k === 'mouse' && !!Object.keys(S.styles.rules.get(el.getAttribute('data-e'))?.hover || {}).length))), nomes.map((n) => chip(n[0].toUpperCase() + n.slice(1), E.estado === n, () => por(n), temEstilo(r, v, n))), iconBtn('Novo estado', 'plus', guard(async () => { const n = limpo((await prompt('Novo estado', 'Nome', 'selecionado', 'Criar estado')) || ''); if (n) por(n); }))),
+  out.push(h('div.chips', { role: 'group', 'aria-label': 'Estado' }, chip('Normal', !E.estado && !S.hover, () => por('')), PSEUDO.filter(([k]) => k === 'mouse' || E.mais || E.estado === k || temEstilo(r, v, k)).map(([k, n]) => chip(n, E.estado === k || (k === 'mouse' && S.hover), () => por(k), temEstilo(r, v, k) || (k === 'mouse' && !!Object.keys(S.styles.rules.get(el.getAttribute('data-e'))?.hover || {}).length))), nomes.filter((n) => n !== 'ativo' || E.mais || E.estado === n || temEstilo(r, v, n)).map((n) => chip(n[0].toUpperCase() + n.slice(1), E.estado === n, () => por(n), temEstilo(r, v, n))), !E.mais && iconBtn('Mais estados: foco, apertado ou um seu', 'ellipsis', () => { E.mais = true; renderRight(); }), E.mais && iconBtn('Novo estado', 'plus', guard(async () => { const n = limpo((await prompt('Novo estado', 'Nome', 'selecionado', 'Criar estado')) || ''); if (n) por(n); }))),
     (E.estado || S.hover) && h('p.hint', S.hover || PSEUDO.some(([k]) => k === E.estado) ? 'O que você mudar agora aparece só neste momento.' : `O que você mudar agora aparece quando a lógica ligar o estado “${E.estado}”.`),
     c && c !== el && (E.estado || E.inteiro) && check('Reagir ao componente inteiro', E.inteiro || !!v, (x) => { E.inteiro = x; poses(); renderRight(); }));
   if (E.estado && !S.styles.lookup(el.getAttribute('data-e') || '', 'pc', 'transition')) out.push(button('Deixar a troca suave', null, () => { const s = E.estado; change(() => { S.styles.put(garantirId(el), 'pc', 'transition', 'all 0.25s'); S.dirtyStyles = true; }); E.estado = s; }));
   if (c) out.push(h('div.pair', button('Igualar cópias', null, () => igualar(c), '', { title: 'Passa a estrutura deste para os outros, sem trocar textos e fotos' }), button('Soltar', 'unlink', () => soltar(c), '', { title: 'Este deixa de seguir o componente' })));
-  else out.push(button('Transformar em componente', 'component', () => criar(el)));
   return h('section.estados', out);
 });
+
+ext.content.push((el) => el.localName !== 'body' && !comp(el) && [h('h4', 'Usar de novo'), h('p.hint', 'Um componente tem cópias que mudam juntas e aceita variantes.'), button('Transformar em componente', 'component', () => criar(el))]);
 
 /* Componentes do site, para usar de novo em qualquer página. */
 ext.add.push(() => {
