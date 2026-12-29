@@ -38,5 +38,6 @@ const run = () => (waiting = waiting.then(store).catch((e) => console.warn('rasc
     } catch (e) { console.warn('rascunho', e); }
     ready = f; return page;
   });
-ext.touched.push(() => { clearTimeout(timer); timer = setTimeout(run, 700); });
+// Depois de salvar, o rascunho sai na hora, para não oferecer recuperar o que já está na pasta.
+ext.touched.push(() => { clearTimeout(timer); timer = setTimeout(run, isDirty() ? 700 : 0); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(timer); run(); } });
