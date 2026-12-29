@@ -57,8 +57,8 @@ test('estilos', async (p) => {
 test('camadas', async (p) => {
   await openSite(p, { 'index.html': three }); await p.click('#left >> text=Camadas'); const L = (t) => p.locator('.layer', { hasText: t });
   await L('Primeiro').locator('.name').dblclick(); await p.locator('.layer input').fill('Chamada'); await key(p, 'Enter'); ok('renomeia', (await L('Chamada').count()) === 1);
-  await L('Chamada').locator('[title^=Travar]').click(); await p.waitForTimeout(150); await F(p).locator('#p1').click(); ok('travado não é selecionado', (await p.evaluate(() => __pastaviva.sel?.localName)) === 'body', await p.evaluate(() => [__pastaviva.sel?.outerHTML, __pastaviva.page.doc.body.innerHTML].join()));
-  await L('Segundo').locator('[title^=Esconder]').click(); await p.waitForTimeout(150); ok('esconde', (await css(F(p).locator('#p2'), 'display')) === 'none');
+  await L('Chamada').hover(); await L('Chamada').locator('[title^=Travar]').click(); await p.waitForTimeout(150); await F(p).locator('#p1').click(); ok('travado não é selecionado', (await p.evaluate(() => __pastaviva.sel?.localName)) === 'body', await p.evaluate(() => [__pastaviva.sel?.outerHTML, __pastaviva.page.doc.body.innerHTML].join()));
+  await L('Segundo').hover(); await L('Segundo').locator('[title^=Esconder]').click(); await p.waitForTimeout(150); ok('esconde', (await css(F(p).locator('#p2'), 'display')) === 'none');
   await p.click('.devices .celular'); await p.waitForTimeout(150); await L('Segundo').locator('[title^=Mostrar]').click(); await p.waitForTimeout(150); ok('mostra só no celular', (await css(F(p).locator('#p2'), 'display')) === 'block'); await p.click('.devices .pc'); await p.waitForTimeout(100); ok('continua escondido no PC', (await css(F(p).locator('#p2'), 'display')) === 'none');
   await L('Seção').locator('.name').click(); await key(p, 'Control+k'); await key(p, 'Escape'); await p.locator('.layer[tabindex="0"]').focus(); await key(p, 'ArrowRight'); await key(p, 'ArrowRight'); ok('teclado abre e entra', (await p.evaluate(() => __pastaviva.sel.localName)) === 'h2');
   await p.screenshot({ path: `${shots}/camadas.png` });
