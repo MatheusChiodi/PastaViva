@@ -45,4 +45,8 @@ export const ext = {
   frame: [],
   /** Disposição da área de edição: () => true se posicionou o #frame no lugar do editor */
   layout: [],
+  /** Antes de gravar na pasta, baixar o ZIP ou publicar: async () => void. Bom para gerar arquivos */
+  save: [],
+  /** Partes extras do painel Página, quando nada está selecionado: () => nós */
+  page: [],
 };
