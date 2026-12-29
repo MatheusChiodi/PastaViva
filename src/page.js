@@ -1,6 +1,7 @@
 // Página aberta: guarda o HTML original como fonte e produz as versões de edição e de visualização.
 import { resolve, relative, dirname } from './fs.js';
 import { separarFontes } from './temas.js';
+import { ext } from './registro.js';
 
 export const CSS_PATH = 'pastaviva/estilos.css', MOTOR_PATH = 'pastaviva/motor.js', MOTOR3D_PATH = 'pastaviva/motor-3d.js', LETRAS_PATH = 'pastaviva/letras-3d.js';
 /** Fontes do texto 3D, só as que os textos (HTML das páginas) usam. */
@@ -16,6 +17,7 @@ export class Page {
   constructor(path, html) { this.path = path; this.load(html); }
   load(html) {
     this.doc = new DOMParser().parseFromString(html || '<!doctype html><html><head></head><body></body></html>', 'text/html');
+    ext.read.forEach((f) => f(this.doc));
     this.ids = new WeakMap(); this.byId = new Map();
   }
   idOf(el) { let id = this.ids.get(el); if (!id) { id = String(++counter); this.ids.set(el, id); } this.byId.set(id, el); return id; }
@@ -39,6 +41,10 @@ export class Page {
     };
     const script = (src) => { const s = doc.createElement('script'); s.setAttribute('defer', ''); s.setAttribute('src', src); return s; };
     want(CSS_PATH, doc.querySelector('[data-e],html[data-tema]'), (h) => { const l = doc.createElement('link'); l.rel = 'stylesheet'; l.setAttribute('href', h); return l; });
+    for (const f of ext.site) want(f.path, doc.querySelector(f.uses), f.kind === 'script' ? script : (h) => { const l = doc.createElement('link'); l.rel = 'stylesheet'; l.setAttribute('href', h); return l; });
+    // Os estilos feitos no editor vêm por último, para valerem sobre os de fábrica.
+    const own = (p) => [...head.querySelectorAll('link[href]')].find((n) => resolve(path, n.getAttribute('href')) === p), mine = own(CSS_PATH);
+    if (mine) for (const f of ext.site) { const l = f.kind === 'style' && own(f.path); if (l && l.compareDocumentPosition(mine) & 2) mine.before(l, '\n'); }
     want(MOTOR_PATH, motion, script);
     const words = doc.querySelector(HAS_TEXT);
     want(LETRAS_PATH, words, script);
@@ -49,7 +55,7 @@ export class Page {
   }
   html() {
     const t = this.doc.doctype;
-    return `<!DOCTYPE ${t ? t.name : 'html'}${t?.publicId ? ` PUBLIC "${t.publicId}" "${t.systemId}"` : ''}>\n${this.doc.documentElement.outerHTML}\n`;
+    return `<!DOCTYPE ${t ? t.name : 'html'}${t?.publicId ? ` PUBLIC "${t.publicId}" "${t.systemId}"` : ''}>\n${this.doc.documentElement.outerHTML.replace(/\s*<\/body>\s*<\/html>$/, '\n</body></html>')}\n`;
   }
 
   annotated() {
@@ -60,6 +66,7 @@ export class Page {
       b[i].setAttribute('data-eid', this.idOf(el));
       if (el.localName === 'script') { b[i].removeAttribute('src'); b[i].textContent = ''; b[i].type = 'text/plain'; }
     });
+    ext.copy.forEach((f) => f(copy, this, 'edicao'));
     return copy;
   }
 }
@@ -122,7 +129,7 @@ export async function rewrite(root, page, folder, kind) {
 
 const dropOwn = (root, page) => {
   root.querySelectorAll('meta[http-equiv="Content-Security-Policy" i]').forEach((n) => n.remove());
-  for (const n of root.querySelectorAll('link[href],script[src]')) if ([CSS_PATH, MOTOR_PATH, LETRAS_PATH, MOTOR3D_PATH, ...OLD].includes(resolve(page.path, n.getAttribute('href') || n.getAttribute('src')))) n.remove();
+  for (const n of root.querySelectorAll('link[href],script[src]')) if ([CSS_PATH, MOTOR_PATH, LETRAS_PATH, MOTOR3D_PATH, ...ext.site.map((f) => f.path), ...OLD].includes(resolve(page.path, n.getAttribute('href') || n.getAttribute('src')))) n.remove();
 };
 
 export async function editHtml(page, folder, styles) {
@@ -138,7 +145,8 @@ export async function editHtml(page, folder, styles) {
     img:not([src]),img[src=""]{min-width:80px;min-height:60px;background:rgba(23,89,74,.16)}`;
   // Nada da página pode executar durante a edição. O sandbox precisa permitir scripts porque, sem isso, o navegador não mostra <canvas>.
   const guard = doc.createElement('meta'); guard.setAttribute('http-equiv', 'Content-Security-Policy'); guard.setAttribute('content', "script-src 'none'; object-src 'none'; base-uri 'none'");
-  root.querySelector('head').append(l, s, ui); root.querySelector('head').prepend(guard);
+  const base = doc.createElement('style'); base.textContent = ext.site.filter((f) => f.kind === 'style').map((f) => f.code + (f.edit || '')).join('\n');
+  root.querySelector('head').append(l, base, s, ui); root.querySelector('head').prepend(guard);
   return '<!DOCTYPE html>' + root.outerHTML;
 }
 
@@ -157,7 +165,7 @@ async function gltfParts(folder, from, u) {
 export async function viewHtml(page, folder, styles, motor, motor3d) {
   const use = page.syncHead();
   const root = page.doc.documentElement.cloneNode(true);
-  dropOwn(root, page);
+  dropOwn(root, page); ext.copy.forEach((f) => f(root, page, 'site'));
   const models = {};
   for (const el of root.querySelectorAll('[data-scene]')) {
     try {
@@ -170,10 +178,13 @@ export async function viewHtml(page, folder, styles, motor, motor3d) {
   const script = (code) => { const s = doc.createElement('script'); s.textContent = code; return s; };
   const s = doc.createElement('style'); s.textContent = await css(folder, styles.text(), CSS_PATH, 'd');
   head.prepend(script(SHIM), script(`window.__pastavivaModels=${JSON.stringify(models).replace(/</g, '\\u003c')};window.__pastavivaResolve=u=>window.__pastavivaModels[u]||u`));
+  const used = ext.site.filter((f) => page.doc.querySelector(f.uses));
+  for (const f of used) if (f.kind === 'style') { const b = doc.createElement('style'); b.textContent = f.code; head.append(b); }
   head.append(s);
   if (use.motion) head.append(script(motor));
   if (use.words) head.append(script(letras([page.doc.documentElement.outerHTML])));
   if (use.scene) head.append(script(motor3d));
+  for (const f of used) if (f.kind === 'script') head.append(script(f.code));
   return '<!DOCTYPE html>' + root.outerHTML;
 }
 export { dirname };

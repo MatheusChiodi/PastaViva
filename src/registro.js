@@ -43,10 +43,28 @@ export const ext = {
   resize: [], resized: [],
   /** Página em edição: { loaded(html), refreshed(), css(texto), posed(), tick() }, todos opcionais. tick roda a cada quadro */
   frame: [],
+  /** Logo depois de ler o HTML de uma página: (document) => void */
+  read: [],
+  /** Cópia da página que será mostrada: (raiz, página, 'edicao' ou 'site') => void. Não muda o original. Cópias do mesmo elemento dividem o data-eid */
+  copy: [],
+  /** Página pedida e página que abre no lugar: (caminho) => outro caminho ou null */
+  route: [],
+  /** Páginas que não aparecem nas listas do editor: (caminho) => bool */
+  hidden: [],
+  /** Edição de texto direto na página: (el) => true se assumiu */
+  text: [],
   /** Disposição da área de edição: () => true se posicionou o #frame no lugar do editor */
   layout: [],
   /** Antes de gravar na pasta, baixar o ZIP ou publicar: async () => void. Bom para gerar arquivos */
   save: [],
   /** Partes extras do painel Página, quando nada está selecionado: () => nós */
   page: [],
+  /** Abas da direita: { id, label, render(el) => nós } */
+  tabs: [],
+  /** Elementos parados na edição, em cada aparelho: (document) => função que desfaz, ou null. Roda ao selecionar e ao mudar */
+  still: [],
+  /** Arquivos que vão junto com o site: { path, kind: 'script' | 'style', uses: 'seletor CSS', code, edit }.
+      Entram só nas páginas que têm o seletor. edit é o CSS extra usado apenas durante a edição.
+      Para juntar um arquivo e o que ele importa em um texto só: import code from 'site:./meu-motor.js' (ou .css). */
+  site: [],
 };

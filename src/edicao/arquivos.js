@@ -1,5 +1,5 @@
 // Páginas e imagens da pasta: miniaturas, renomear com conserto dos links, usos, trocar e otimizar.
-import { S, h, icon, iconBtn, button, toast, dialog, prompt, guard, insertHtml, autoSpot, openPage, commitPage, pagesList, rel, upload, newPage, editFile, deleteFile, slug, renderLeft, renderAll, beginDrag, endDrag, newId } from '../main.js';
+import { S, h, icon, iconBtn, button, toast, dialog, prompt, guard, insertHtml, autoSpot, openPage, commitPage, pagesList, visiblePages, rel, upload, newPage, editFile, deleteFile, slug, renderLeft, renderAll, beginDrag, endDrag, newId } from '../main.js';
 import { Page, CSS_PATH } from '../page.js';
 import { Styles } from '../styles.js';
 import { TEXT, IMAGE, VIDEO, MODEL, FONT, basename } from '../fs.js';
@@ -101,7 +101,7 @@ const search = h('input', { type: 'text', placeholder: 'Buscar arquivo', 'aria-l
 const body = h('div.files'); let unusedOnly = false;
 const dirtyDot = (p) => (S.folder.files.get(p).dirty || (p === S.page.path && S.dirtyPage)) && h('b', { title: 'Ainda não salvo' }, '●');
 function fill() {
-  const q = plain(search.value), hit = (p) => !q || plain(p).includes(q), pages = pagesList().filter(hit), all = S.folder.list().filter((p) => !own(p) && !/\.html?$/i.test(p)), images = all.filter((p) => IMAGE.test(p) && hit(p)), rest = all.filter((p) => !IMAGE.test(p) && hit(p)), used = uses();
+  const q = plain(search.value), hit = (p) => !q || plain(p).includes(q), pages = visiblePages().filter(hit), all = S.folder.list().filter((p) => !own(p) && !/\.html?$/i.test(p)), images = all.filter((p) => IMAGE.test(p) && hit(p)), rest = all.filter((p) => !IMAGE.test(p) && hit(p)), used = uses();
   const title = (p) => { if (p === S.page.path) return S.page.doc.title; const m = S.folder.textNow(p)?.match(/<title[^>]*>([^<]*)/i); return m ? new DOMParser().parseFromString(m[1], 'text/html').body.textContent.trim() : ''; };
   const page = (p) => h('div.file', { 'aria-selected': String(p === S.page.path) }, h('button.name', { type: 'button', title: p, onclick: guard(() => openPage(p)) }, icon(p === 'index.html' ? 'house' : 'file-text'), h('span', p), title(p) && h('small', title(p)), dirtyDot(p)),
     iconBtn('Duplicar página', 'copy', () => duplicatePage(p)), iconBtn('Renomear', 'text-cursor-input', () => rename(p)), iconBtn('Editar código', 'code', () => editFile(p)), iconBtn('Apagar', 'trash-2', () => deleteFile(p)));
