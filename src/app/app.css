@@ -97,3 +97,4 @@ body.app{--topo:56px;--seguro:env(safe-area-inset-bottom,0px);overscroll-behavio
 .app #welcome:not(.tem-sites) #folhas{height:max(300px,calc(100dvh - 330px))}.app #welcome:not(.tem-sites) .folha{flex-basis:min(74vw,330px)}
 @media (max-width:400px){#app-topo .refaz:disabled,#app-topo .volta:disabled{display:none}#app-topo .salva{padding:0 12px}}
 .app #linha .cabeca{overflow-x:auto;scrollbar-width:none}.app #linha .cabeca button{white-space:nowrap;flex:none}
+@media (max-height:500px){.app #welcome{padding-bottom:calc(86px + var(--seguro))}.app #welcome .go{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}.app #welcome .go>:nth-child(n+4):not(#app-novo){grid-column:auto}.app #welcome .folha{flex-basis:220px}}
