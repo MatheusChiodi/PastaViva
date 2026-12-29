@@ -1,5 +1,6 @@
 // Gera dist/pastaviva.html: o editor inteiro em um arquivo só.
 import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
 import { join, extname } from 'node:path';
 import opentype from 'opentype.js';
 import wawoff2 from 'wawoff2';
@@ -49,4 +50,9 @@ await mkdir('dist', { recursive: true }); await writeFile('dist/pastaviva.html',
 await mkdir('dist/recorte', { recursive: true });
 const ort = 'node_modules/onnxruntime-web/dist/';
 for (const [a, b] of [[ort + 'ort.wasm.min.mjs', 'ort.mjs'], [ort + 'ort-wasm-simd-threaded.mjs'], [ort + 'ort-wasm-simd-threaded.wasm'], ['recursos/u2netp.onnx'], ['recursos/LEIAME.txt']]) await copyFile(a, 'dist/recorte/' + (b || a.split('/').pop()));
+// Aplicativo instalável: ícones, manifesto e o que abre sem internet.
+await mkdir('dist/icones', { recursive: true });
+for (const f of await readdir('recursos/icones')) await copyFile('recursos/icones/' + f, 'dist/icones/' + f);
+await copyFile('recursos/app.webmanifest', 'dist/app.webmanifest');
+await writeFile('dist/sw.js', (await readFile('recursos/sw.js', 'utf8')).replace('{{versao}}', createHash('sha256').update(html).digest('hex').slice(0, 10)));
 console.log(`dist/pastaviva.html ${(html.length / 1e6).toFixed(2)} MB, ${Object.keys(icons).length} ícones`);

@@ -134,6 +134,7 @@ const save = guard(async () => {
     if (S.dirtyStyles || (keep.size && !f.has(CSS_PATH))) f.setText(CSS_PATH, S.styles.text(keep));
     for (const [file, code] of siteFiles(texts)) if (texts.some((t) => t.includes(file)) && (await f.text(file)) !== code) f.setText(file, code);
     S.dirtyStyles = false;
+    if (!f.handle) for (const d of ext.destino) { const handle = await d(f); if (!handle) continue; await adopt(f, S.versions, handle); break; }
     if (!f.handle && canPick) {
       const handle = await showDirectoryPicker({ mode: 'readwrite', id: 'pastaviva' }); let cheia = false;
       for await (const nome of handle.keys()) if (f.has(nome)) cheia = true;
@@ -143,7 +144,7 @@ const save = guard(async () => {
     if (!f.handle) { await download(); return; }
     const { done, failed, stopped } = await writeAll(f, S.versions, confirmBox);
     if (failed.length) toast(`Não consegui gravar ${failed.map(([p]) => basename(p)).join(', ')}. Continua aqui como não salvo: ${failed[0][1].message}`, true);
-    else if (!stopped) toast(done ? `Salvo na pasta ${f.name}` : 'Nada para salvar');
+    else if (!stopped) toast(done ? f.interno ? 'Salvo neste aparelho' : `Salvo na pasta ${f.name}` : 'Nada para salvar');
   } finally { S.saving = false; syncBar(); if (S.left === 'files') renderLeft(); }
 });
 const download = guard(async () => {
@@ -814,5 +815,5 @@ if (embedded) {
 else recall().then((handle) => { if (handle) { const b = $('#last'); b.hidden = false; b.append(` ${handle.name}`); b.addEventListener('click', () => openLast(handle)); } });
 window.__pastaviva = S;
 
-export { siteFiles, styleKey, setAttr, keys, pinAt, poseDoc, hoverEl, S, $, h, icon, button, iconBtn, toast, dialog, confirmBox, prompt, codeBox, guard, field, textIn, selectIn, check, colorIn, devicesRow, change, remind, refresh, refreshCss, renderAll, renderFrame, renderPanels, renderLeft, renderRight, renderTools, syncBar, syncRows, select, setStyle, found, bucket, setWidth, layout, shown, source, fdoc, frame, viewFrame, stage, over, boxOf, setBox, poses, pinOf, nameOf, canType, isBox, insertHtml, autoSpot, addBlock, expand, freshIds, newId, importPage, openPage, commitPage, pagesList, rel, chooseFile, upload, addUpload, start, openPicker, save, download, undo, redo, duplicate, removeSel, shift, copySel, paste, toggleView, openView, closeView, startText, finishText, findDrop, showDrop, dropAt, beginDrag, endDrag, newPage, editFile, deleteFile, prepare, slug, selection, jumpTo, snap, isDirty, place, rewriteCss, putStyle, hex, DEVICES, RANGES, TRIGGERS, FONTS, GOOGLE, MOTOR, MOTOR3D, visiblePages };
+export { siteFiles, styleKey, setAttr, keys, pinAt, poseDoc, hoverEl, S, $, h, icon, button, iconBtn, toast, dialog, confirmBox, prompt, codeBox, guard, field, textIn, selectIn, check, colorIn, devicesRow, change, remind, refresh, refreshCss, renderAll, renderFrame, renderPanels, renderLeft, renderRight, renderTools, syncBar, syncRows, select, setStyle, found, bucket, setWidth, layout, shown, source, fdoc, frame, viewFrame, stage, over, boxOf, setBox, poses, pinOf, nameOf, canType, isBox, insertHtml, autoSpot, addBlock, expand, freshIds, newId, importPage, openPage, commitPage, pagesList, rel, chooseFile, upload, addUpload, start, openPicker, save, download, undo, redo, duplicate, removeSel, shift, copySel, paste, toggleView, openView, closeView, startText, finishText, findDrop, showDrop, dropAt, beginDrag, endDrag, newPage, editFile, deleteFile, prepare, slug, selection, jumpTo, snap, isDirty, place, rewriteCss, putStyle, hex, DEVICES, fontRow, RANGES, TRIGGERS, FONTS, GOOGLE, MOTOR, MOTOR3D, visiblePages };
 export { sceneUrl };
