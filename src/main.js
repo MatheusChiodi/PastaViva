@@ -6,13 +6,14 @@ import { GROUPS, BLANK, EXAMPLE, PRESETS, SCROLL_PRESETS, SCENES } from './block
 import { ext } from './registro.js';
 import { PAPEIS, lerTema, temTema, separarFontes } from './temas.js';
 import { galeria } from './movimentos.js';
+import { MOTOR3D, carregar3d, tem3d, adiantar } from './tres.js';
 import './modulos.js';
 import { mapRefs } from './edicao/enderecos.js';
 import { expandir } from './pacote.js';
 import { Versions, writeAll, adopt } from './edicao/versoes.js';
 import icons from 'virtual:icons';
 
-const MOTOR = document.getElementById('rt-motor').textContent, MOTOR3D = document.getElementById('rt-motor3d').textContent;
+const MOTOR = document.getElementById('rt-motor').textContent;
 const $ = (s, r = document) => r.querySelector(s);
 const DEVICES = { pc: ['PC', 'monitor', 1440], tablet: ['Tablet', 'tablet', 820], celular: ['Celular', 'smartphone', 390] };
 const S = { folder: null, page: null, styles: new Styles(), device: 'pc', width: 1440, hover: false, sel: null, multi: [], versions: null, view: false, undo: [], redo: [], left: 'add', right: 'style', dirtyPage: false, dirtyStyles: false, scale: 1, open: new Set(), pins: new WeakMap(), closed: new Set(['Posição', 'CSS livre', 'Efeitos', 'Borda']) };
@@ -115,7 +116,7 @@ function commitPage() {
 }
 
 /** Passa a página aberta para a pasta e deixa cada funcionalidade gerar os seus arquivos. */
-async function prepare() { commitPage(); for (const f of ext.save) await f(); }
+async function prepare() { commitPage(); for (const f of ext.save) await f(); if (!tem3d() && pagesList().some((p) => /data-scene|motor-3d\.js/.test(S.folder.textNow(p) || ''))) await carregar3d(); }
 
 const siteFiles = (texts) => [[MOTOR_PATH, MOTOR], [MOTOR3D_PATH, MOTOR3D], [LETRAS_PATH, letras(texts)], ...ext.site.map((f) => [f.path, f.code])];
 const save = guard(async () => {
@@ -245,6 +246,8 @@ const scenes = new Map();
 /** Endereço de um arquivo usado por uma cena 3D da página aberta. */
 const sceneUrl = async (u) => { const p = resolve(S.page.path, u); return p && S.folder.has(p) ? S.folder.url(p) : u; };
 function mountScenes() {
+  // O 3D é baixado quando a primeira cena aparece. O resto da página já pode ser editado enquanto isso.
+  if (!tem3d() && fdoc().querySelector('[data-scene]')) return void carregar3d().then(() => { if (fdoc()) { mountScenes(); ext.frame.forEach((f) => f.cenas?.()); } }, (e) => { console.warn(e); toast(e.message, true); });
   const live = new Set();
   for (const el of fdoc().querySelectorAll('[data-scene]')) {
     const id = el.getAttribute('data-eid'), json = el.getAttribute('data-scene'), cfg = json + (json.includes('var(--tema-') ? JSON.stringify(lerTema(S.styles)?.cores) : ''); live.add(id);
@@ -556,7 +559,7 @@ const deleteFile = guard(async (p) => {
 function toggleView() { S.view ? closeView() : openView(); }
 const openView = guard(async () => {
   finishText(); S.view = true; document.body.classList.add('viewing');
-  viewFrame.srcdoc = await viewHtml(S.page, S.folder, S.styles, MOTOR, MOTOR3D); layout(); syncBar(); viewFrame.focus();
+  viewFrame.srcdoc = await viewHtml(S.page, S.folder, S.styles, MOTOR); layout(); syncBar(); viewFrame.focus();
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) toast('Seu sistema está com animações reduzidas, então o site mostra menos movimento aqui.');
 });
 function closeView() { S.view = false; document.body.classList.remove('viewing'); viewFrame.removeAttribute('srcdoc'); layout(); syncBar(); }
@@ -823,7 +826,7 @@ if (embedded) {
   $('#open').textContent = 'Abrir uma cópia da pasta';
 } else if (!canPick) $('#support').textContent = 'Neste navegador o site é salvo como ZIP. Para gravar direto na pasta, use o Chrome ou o Edge no computador.';
 else recall().then((handle) => { if (handle) { const b = $('#last'); b.hidden = false; b.append(` ${handle.name}`); b.addEventListener('click', () => openLast(handle)); } });
-window.__pastaviva = S;
+window.__pastaviva = S; adiantar();
 
 export { siteFiles, styleKey, setAttr, keys, pinAt, poseDoc, hoverEl, S, $, h, icon, button, iconBtn, toast, dialog, confirmBox, prompt, codeBox, guard, field, textIn, selectIn, check, colorIn, devicesRow, change, remind, refresh, refreshCss, renderAll, renderFrame, renderPanels, renderLeft, renderRight, renderTools, syncBar, syncRows, select, setStyle, found, bucket, setWidth, layout, shown, source, fdoc, frame, viewFrame, stage, over, boxOf, setBox, poses, pinOf, nameOf, canType, isBox, insertHtml, autoSpot, addBlock, expand, freshIds, newId, importPage, openPage, commitPage, pagesList, rel, chooseFile, upload, addUpload, start, openPicker, save, download, undo, redo, duplicate, removeSel, shift, copySel, paste, toggleView, openView, closeView, startText, finishText, findDrop, showDrop, dropAt, beginDrag, endDrag, newPage, editFile, deleteFile, prepare, slug, selection, jumpTo, snap, isDirty, place, rewriteCss, putStyle, hex, DEVICES, fontRow, RANGES, TRIGGERS, FONTS, GOOGLE, MOTOR, MOTOR3D, visiblePages };
 export { sceneUrl };

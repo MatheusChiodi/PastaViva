@@ -279,8 +279,8 @@ export function mountCena(el, c, opts) {
     const cw = host.clientWidth, ch = host.clientHeight;
     if ((pronta && fina.mede(ms)) || cw !== w || ch !== h) { w = cw; h = ch; renderer.setPixelRatio(fina.valor); renderer.setSize(w, h, false); cena.camera.aspect = w / h; }
     const target = s.on === false ? 0 : (opts.progress?.(host) ?? window.PastaViva.progress(host, s.range));
-    p = p == null ? target : p + (target - p) * 0.12;
-    mouse.x += (mouse.tx - mouse.x) * 0.06; mouse.y += (mouse.ty - mouse.y) * 0.06;
+    p = p == null ? target : p + (target - p) * (1 - 0.88 ** (dt * 60));
+    const km = 1 - 0.94 ** (dt * 60); mouse.x += (mouse.tx - mouse.x) * km; mouse.y += (mouse.ty - mouse.y) * km;
     cena.update(time, p, mouse);
     if (!pronta) { if (!chamou) { chamou = true; preparar(renderer, cena.scene, cena.camera, canvas).then(() => { pronta = true; prev = performance.now(); canvas.style.opacity = ''; }); } return; }
     renderer.render(cena.scene, cena.camera);

@@ -2,8 +2,8 @@
 
 Editor visual de sites que abre uma pasta do computador e grava nela. Funciona no Chrome e no Edge: https://pastaviva.vercel.app
 
-- `npm install` e `npm run build` geram `dist/pastaviva.html`.
-- `CHROME=/caminho/do/chrome npm test` roda os testes em um navegador real. `ONLY=pasta` roda um só. Os testes ficam em `test/casos/`, um arquivo por funcionalidade.
+- `npm install` e `npm run build` geram `dist/index.html`, em partes (é a versão que vai ao ar), e `dist/pastaviva.html`, inteira em um arquivo só. O 3D, os estúdios e os leitores de modelo só são baixados quando usados: veja `src/tres.js` (`carregar3d()` antes de usar `window.PastaViva3D`, `aoUsar()` para telas grandes).
+- `CHROME=/caminho/do/chrome npm test` roda os testes em um navegador real. `ONLY=pasta` roda um só e `ARQUIVO=1` testa a versão de um arquivo só. Os testes ficam em `test/casos/`, um arquivo por funcionalidade.
 - O envio para `main` publica na Vercel. `dist/` não vai para o repositório.
 
 Na pasta do site, o editor cria `pastaviva/`: `estilos.css` (estilos por aparelho), `motor.js` (animações), `motor-3d.js` (three.js), `interativo.js` e `interativo.css` (componentes, formulários e lógica), `letras-3d.js` (fontes do texto 3D, só quando há texto), `listas.js` (busca, filtros e páginas das listas), `rascunhos/` (itens que ainda não vão ao ar), `originais/` (cópia de cada arquivo antes da primeira gravação), `site.json` (nome, endereço, loja, idiomas e redirecionamentos), `idiomas/` (traduções), `loja.js` e `site.js` (loja e visitas, só se usados) e `versoes/` (histórico e lixeira, fora do ZIP e ignorados pelo Git).

@@ -1,14 +1,12 @@
 // Importação de modelos: confere o arquivo e converte o que o site publicado não conseguiria abrir.
-import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
-import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
-import draco from 'virtual:draco';
 import { S, sceneUrl, rel, toast, syncBar, slug } from './main.js';
 import { resolve, basename } from './fs.js';
 
 let reader;
 /** Leitor Draco com o decodificador embutido no editor. */
-export function dracoReader() {
+export async function dracoReader() {
   if (!reader) {
+    const [{ DRACOLoader }, { default: draco }] = await Promise.all([import('three/examples/jsm/loaders/DRACOLoader.js'), import('virtual:draco')]);
     reader = new DRACOLoader(); reader.setWorkerLimit(2);
     reader._loadLibrary = async (url, type) => (type === 'text' ? draco.js : Uint8Array.from(atob(draco.wasm), (c) => c.charCodeAt(0)).buffer);
   }
@@ -46,6 +44,7 @@ export async function prepareModel(p) {
   if ([...spots].some(([x, f]) => f !== resolve(p, x.uri))) { const q = S.folder.unused(p.replace(/\.gltf$/i, '.glb')); S.folder.setBlob(q, await pack(j, spots)); syncBar(); return prepareModel(q); }
   if (used.has('KHR_draco_mesh_compression')) {
     window.PastaViva3D.draco = dracoReader;
+    const { GLTFExporter } = await import('three/examples/jsm/exporters/GLTFExporter.js');
     const g = await window.PastaViva3D.loadGltf(rel(p), sceneUrl), out = await new GLTFExporter().parseAsync(g.scene, { binary: true, animations: g.animations, onlyVisible: false }), e = S.folder.files.get(p);
     // Um arquivo recém-enviado é trocado; um que já estava na pasta fica como está.
     const q = e.dirty && !e.handle && /\.glb$/i.test(p) ? p : S.folder.unused(p.replace(/\.[^.]+$/, '') + '-aberto.glb'); S.folder.setBlob(q, new Blob([out], { type: 'model/gltf-binary' })); syncBar();

@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
-import './estudio.css';
 import { h, icon, button, iconBtn, check, colorIn, confirmBox, chooseFile, addUpload, rel, sceneUrl, guard, toast, RANGES } from './main.js';
 import { IMAGE, MODEL, basename } from './fs.js';
 import { TYPES, SPECIAL, LAMPS, MATERIALS, SKIES, FONTS3D, LAYOUTS, CAMERA_MOVES, OBJECT_MOVES, SCENES3D, newId } from './estudio-dados.js';

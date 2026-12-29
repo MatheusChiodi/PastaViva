@@ -3,9 +3,13 @@ import { ext } from './registro.js';
 import { S, h, button, field, selectIn, guard, change, select, source, shown, rel, pinOf, chooseFile, newId as styleId } from './main.js';
 import { MODEL, basename } from './fs.js';
 import { SCENES3D, TYPES, SPECIAL, toStudio, packed } from './estudio-dados.js';
-import { prepareModel } from './modelo3d.js';
+import { carregar3d, aoUsar } from './tres.js';
+import './estudio.css';
 import { lerTema } from './temas.js';
-import { openScreen } from './estudio-tela.js';
+
+const tela = aoUsar(() => import('./estudio-tela.js')), leitor = aoUsar(() => import('./modelo3d.js'));
+/** O 3D chega antes da tela, porque ela usa o mesmo three.js. */
+const prepareModel = async (p) => { await carregar3d(); return (await leitor()).prepareModel(p); };
 
 const isScene = (el) => !!el?.hasAttribute?.('data-scene');
 const config = (el) => { try { return JSON.parse(el.getAttribute('data-scene')) || {}; } catch { return {}; } };
@@ -30,6 +34,8 @@ export const openStudio = (el) => guard(open)(el);
 async function open(el) {
   if (!editable(el)) return;
   const pin = pinOf(el), old = el.getAttribute('data-scene');
+  await carregar3d(); const { openScreen } = await tela();
+  if (!el.isConnected) return;
   const out = await openScreen({ config: toStudio(config(el)), aspects: aspects(el), background: backdrop(el), theme: lerTema(S.styles)?.cores, pin: +(pin?.getAttribute('data-pin') || 0) });
   if (!out) return;
   const code = packed(out.config), before = +(pin?.getAttribute('data-pin') || 0);
