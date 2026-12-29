@@ -130,10 +130,11 @@
     return () => a.cancel();
   }
 
+  const FIM = 'fim'; // a função já fez o que tinha de fazer e sai da lista
   function start(win) {
     const doc = win.document;
     const reducedQuery = win.matchMedia('(prefers-reduced-motion: reduce)');
-    let undo = [], tick = [], raf = 0, device;
+    let undo = [], tick = [], depois = [], raf = 0, device;
 
     function setup() {
       device = DEVICE(win);
@@ -181,13 +182,14 @@
     };
     const seen = (el, fn) => {
       let done = false;
-      tick.push(() => { const r = el.getBoundingClientRect(); if (!done && r.top < win.innerHeight * 0.9 && r.bottom > 0) { done = true; fn(); } });
+      tick.push(() => { const r = el.getBoundingClientRect(); if (!done && r.top < win.innerHeight * 0.9 && r.bottom > 0) { done = true; depois.push(fn); } return done ? FIM : false; });
     };
     // Quadro a quadro só enquanto o elemento está na tela.
     const frames = (el, fn) => {
       let id = 0, last = performance.now();
-      const step = (now) => { id = win.requestAnimationFrame(step); const r = el.getBoundingClientRect(); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (r.bottom > -100 && r.top < win.innerHeight + 100) fn(dt, now / 1000); };
-      id = win.requestAnimationFrame(step); undo.push(() => win.cancelAnimationFrame(id));
+      const step = (now) => { id = win.requestAnimationFrame(step); const dt = Math.min(0.05, (now - last) / 1000); last = now; fn(dt, now / 1000); };
+      const olho = new win.IntersectionObserver((l) => { win.cancelAnimationFrame(id); if (l[l.length - 1].isIntersecting) id = win.requestAnimationFrame(step); }, { rootMargin: '100px' });
+      olho.observe(el); undo.push(() => { olho.disconnect(); win.cancelAnimationFrame(id); });
     };
     const keep = (el, ...props) => { const old = props.map((p) => el.style.getPropertyValue(p)); undo.push(() => props.forEach((p, i) => el.style.setProperty(p, old[i]))); };
     const n = (v, d) => (v == null || v === '' || isNaN(+v) ? d : +v);
@@ -219,8 +221,9 @@
         const copies = Math.min(20, Math.ceil(win.innerWidth / Math.max(40, unitEl.offsetWidth)) + 1);
         for (let i = 0; i < copies; i++) { const c = unitEl.cloneNode(true); c.setAttribute('aria-hidden', 'true'); track.append(c); }
         undo.push(() => { el.innerHTML = html; });
-        let x = 0, lastY = win.scrollY, boost = 0; const speed = n(f.amount, 80);
-        frames(el, (dt) => { const y = win.scrollY; boost += ((y - lastY) * 6 - boost) * 0.1; lastY = y; const w = unitEl.offsetWidth || 1; x = (((x + (speed + Math.abs(boost)) * dt * (f.reverse ? -1 : 1)) % w) + w) % w; track.style.transform = `translateX(${-x}px)`; });
+        let x = 0, lastY = win.scrollY, boost = 0, w = unitEl.offsetWidth || 1; const speed = n(f.amount, 80);
+        const mede = new win.ResizeObserver(() => { w = unitEl.offsetWidth || 1; }); mede.observe(unitEl); undo.push(() => mede.disconnect());
+        frames(el, (dt) => { const y = win.scrollY; boost += ((y - lastY) * 6 - boost) * 0.1; lastY = y; x = (((x + (speed + Math.abs(boost)) * dt * (f.reverse ? -1 : 1)) % w) + w) % w; track.style.transform = `translateX(${-x}px)`; });
       },
       contar(el, f) {
         const text = el.textContent, m = text.match(/\d[\d.,]*/); if (!m) return; undo.push(() => { el.textContent = text; });
@@ -235,7 +238,7 @@
       },
       desenhar(el) {
         const paths = [...el.querySelectorAll('path,line,circle,polyline,polygon,rect,ellipse')];
-        for (const p of paths) { const len = p.getTotalLength?.() || 0; keep(p, 'stroke-dasharray', 'stroke-dashoffset'); p.style.strokeDasharray = len; tick.push(() => { p.style.strokeDashoffset = len * (1 - progress(el, 'entrada')); }); }
+        for (const p of paths) { const len = p.getTotalLength?.() || 0; keep(p, 'stroke-dasharray', 'stroke-dashoffset'); p.style.strokeDasharray = len; tick.push(() => { const v = len * (1 - progress(el, 'entrada')); depois.push(() => { p.style.strokeDashoffset = v; }); }); }
       },
       fundo(el, f) {
         const body = doc.body; keep(body, 'background-color', 'transition'); body.style.transition = 'background-color .7s';
@@ -270,13 +273,13 @@
       const anims = parts.map((p) => { const a = p.animate(kf, { duration: 1000, fill: 'both' }); a.pause(); return a; });
       const from = (m.from ?? 0) / 100, to = (m.to ?? 100) / 100;
       const lag = parts.length > 1 ? 0.2 : 0;
-      let cur = null;
+      let cur = null, posto = null;
       tick.push(() => {
         const target = clamp((progress(el, m.range) - from) / Math.max(0.001, to - from));
         cur = cur == null || m.smooth === false ? target : cur + (target - cur) * 0.14;
         if (Math.abs(target - cur) < 0.0005) cur = target;
         const span = 1 + lag * (parts.length - 1);
-        anims.forEach((a, i) => { a.currentTime = clamp(cur * span - lag * i) * 1000; });
+        if (cur !== posto) { posto = cur; depois.push(() => anims.forEach((a, i) => { a.currentTime = clamp(cur * span - lag * i) * 1000; })); }
         return cur !== target;
       });
       undo.push(() => anims.forEach((a) => a.cancel()));
@@ -296,8 +299,8 @@
         const vh = win.innerHeight, { top, height } = box(el), y = win.scrollY;
         const end = y + vh >= doc.documentElement.scrollHeight - 4;
         const inside = (top - y < vh * 0.86 || end) && top + height > y;
-        if (inside && !played) go();
-        else if (!inside && played && m.once === false) { anims.forEach((a) => a.cancel()); anims = make(); played = false; }
+        if (inside && !played) { depois.push(go); return m.once === false ? false : FIM; }
+        if (!inside && played && m.once === false) { anims.forEach((a) => a.cancel()); anims = make(); played = false; }
       });
     }
 
@@ -319,11 +322,13 @@
     function update() {
       raf = 0;
       let more = false;
-      for (const f of tick) if (f()) more = true;
+      // Primeiro todas as medidas, depois todas as mudanças: assim a página é medida uma vez só por quadro.
+      tick = tick.filter((f) => { const v = f(); if (v === true) more = true; return v !== FIM; });
+      const l = depois; depois = []; for (const f of l) f();
       if (more) request();
     }
     const request = () => { if (!raf) raf = win.requestAnimationFrame(update); };
-    const restart = () => { undo.reverse().forEach((f) => f()); undo = []; tick = []; setup(); };
+    const restart = () => { undo.reverse().forEach((f) => f()); undo = []; tick = []; depois = []; setup(); };
 
     setup();
     win.addEventListener('scroll', request, { passive: true });
