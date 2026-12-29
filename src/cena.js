@@ -6,6 +6,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js';
 import { Font } from 'three/examples/jsm/loaders/FontLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { celular, laco, nitidez, preparar } from './ritmo.js';
 import { lerp, num, material, GEOMETRY, COPY, planetTexture, liquid, points, glow, tint } from './formas3d.js';
 
 const RAD = Math.PI / 180;
@@ -157,7 +158,7 @@ export class Cena {
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true;
     this.pm = new THREE.PMREMGenerator(renderer);
     this.sun = new THREE.DirectionalLight('#ffffff', 2.5); this.ambient = new THREE.AmbientLight('#ffffff', 0.2);
-    Object.assign(this.sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 0.5, far: 40 }); this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.03; this.sun.shadow.radius = 5;
+    Object.assign(this.sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 0.5, far: 40 }); this.sun.shadow.mapSize.setScalar(celular ? 1024 : 2048); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.03; this.sun.shadow.radius = 5;
     this.floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.ShadowMaterial({ opacity: 0.3 })); this.floor.rotation.x = -Math.PI / 2; this.floor.receiveShadow = true; this.floor.raycast = () => {};
     this.scene.add(this.sun, this.sun.target, this.ambient, this.floor);
     this.ray = new THREE.Raycaster();
@@ -181,7 +182,7 @@ export class Cena {
       if (!n || n.kind !== l.type) {
         if (n) this.drop(lamps, l.id);
         const light = l.type === 'foco' ? new THREE.SpotLight('#fff', 1, 0, 0.5, 0.6, 1.4) : new THREE.PointLight('#fff', 1, 0, 1.4), group = new THREE.Group(); group.add(light); group.userData.id = l.id;
-        if (l.type === 'foco') { light.castShadow = true; light.shadow.mapSize.set(1024, 1024); light.shadow.bias = -0.0005; light.shadow.normalBias = 0.03; scene.add(light.target); }
+        if (l.type === 'foco') { light.castShadow = true; light.shadow.mapSize.setScalar(celular ? 512 : 1024); light.shadow.bias = -0.0005; light.shadow.normalBias = 0.03; scene.add(light.target); }
         n = { kind: l.type, group, light }; lamps.set(l.id, n); scene.add(group);
       }
       n.o = l; n.group.visible = !l.hide; n.light.color.set(tint(l.color, '#ffffff')); n.light.intensity = num(l.power, 1) * (l.type === 'foco' ? 40 : 14);
@@ -248,7 +249,7 @@ export function mountCena(el, c, opts) {
   if (words) { canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', words); } else canvas.setAttribute('aria-hidden', 'true');
   let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch { return { rehost() {}, dispose() {}, failed: true }; }
   const cena = new Cena(renderer, { resolve: opts.resolve }); cena.sync(c);
-  let dead = false, raf = 0, w = 0, h = 0, p = null, prev = performance.now(), time = 0;
+  const fina = nitidez(); let dead = false, w = 0, h = 0, p = null, prev = performance.now(), time = 0, pronta = editor, chamou = false;
   const mouse = { x: 0, y: 0, tx: 0, ty: 0 }, off = [], listen = (t, k, f) => { t.addEventListener(k, f, { passive: true }); off.push(() => t.removeEventListener(k, f)); };
   if (c.mouse && !editor) listen(window, 'pointermove', (e) => { mouse.tx = e.clientX / innerWidth - 0.5; mouse.ty = e.clientY / innerHeight - 0.5; });
   // Objetos com link viram links de verdade, que também funcionam pelo teclado.
@@ -271,22 +272,23 @@ export function mountCena(el, c, opts) {
   place();
   function draw(now) {
     if (dead) return;
-    raf = requestAnimationFrame(draw);
-    const dt = Math.min(0.1, (now - prev) / 1000), win = host.ownerDocument.defaultView; prev = now;
+    const ms = now - prev, dt = Math.min(0.1, ms / 1000), win = host.ownerDocument.defaultView; prev = now;
     if (!win || !host.isConnected) return;
     const r = host.getBoundingClientRect(); if (r.bottom < -80 || r.top > win.innerHeight + 80 || !r.width || !r.height) return;
     if (!reduced) time += dt;
     const cw = host.clientWidth, ch = host.clientHeight;
-    if (cw !== w || ch !== h) { w = cw; h = ch; renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(w, h, false); cena.camera.aspect = w / h; }
+    if ((pronta && fina.mede(ms)) || cw !== w || ch !== h) { w = cw; h = ch; renderer.setPixelRatio(fina.valor); renderer.setSize(w, h, false); cena.camera.aspect = w / h; }
     const target = s.on === false ? 0 : (opts.progress?.(host) ?? window.PastaViva.progress(host, s.range));
     p = p == null ? target : p + (target - p) * 0.12;
     mouse.x += (mouse.tx - mouse.x) * 0.06; mouse.y += (mouse.ty - mouse.y) * 0.06;
-    cena.update(time, p, mouse); renderer.render(cena.scene, cena.camera);
+    cena.update(time, p, mouse);
+    if (!pronta) { if (!chamou) { chamou = true; preparar(renderer, cena.scene, cena.camera, canvas).then(() => { pronta = true; prev = performance.now(); canvas.style.opacity = ''; }); } return; }
+    renderer.render(cena.scene, cena.camera);
   }
-  raf = requestAnimationFrame(draw);
+  const parar = laco(host, draw, editor);
   return {
     canvas, cena,
     rehost(next) { host = next; place(); },
-    dispose() { dead = true; cancelAnimationFrame(raf); off.forEach((f) => f()); canvas.remove(); links.forEach((a) => a.remove()); cena.dispose(); renderer.dispose(); renderer.forceContextLoss(); },
+    dispose() { dead = true; parar(); off.forEach((f) => f()); canvas.remove(); links.forEach((a) => a.remove()); cena.dispose(); renderer.dispose(); renderer.forceContextLoss(); },
   };
 }

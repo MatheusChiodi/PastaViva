@@ -210,5 +210,5 @@ async function abaEnderecos() {
 void basename;
 
 ext.bar.push(() => button('Publicar', 'rocket', () => abrirMundo('publicar'), '.publica', { title: 'Pôr o site no ar' }));
-ext.page.push(() => button('Google, WhatsApp e ícone', 'search', () => abrirMundo('busca')));
+ext.page.push(Object.assign(() => button('Google, WhatsApp e ícone', 'search', () => abrirMundo('busca')), { antes: true }));
 ext.commands.push(...ABAS.map(([k, n, ic]) => ({ name: { publicar: 'Publicar o site', busca: 'Como aparece no Google e no WhatsApp', idiomas: 'Traduzir o site', loja: 'Configurar a loja, Pix e WhatsApp', metricas: 'Visitas, Analytics e cookies', enderecos: 'Domínio próprio e redirecionamentos' }[k] || n, icon: ic, when: () => !!S.page, run: () => abrirMundo(k) })));

@@ -114,7 +114,7 @@ function resumo() {
     button('Criar valor', 'plus', () => { let n = 'valor', i = 2; while (l.some((v) => v.nome === n)) n = 'valor' + i++; gravarVars([...l, { nome: n, tipo: 'numero', valor: '0' }]); }), out.length > 0 && [h('small.dica', 'Usados em outras páginas:'), h('div.chips', out.map((v) => h('button.chip', { type: 'button', onclick: () => gravarVars([...l, v]) }, '+ ' + v.nome)))],
     h('h4', 'O que acontece nesta página'), linhas.length ? linhas : h('p.hint', 'Nenhuma regra ainda. Selecione um elemento e abra a aba Lógica.')];
 }
-ext.page.push(() => [h('h4', 'Lógica da página'), button('Regras ao abrir, rolar ou esperar', 'workflow', () => { S.right = 'logica'; select(S.page.doc.body); }), ...resumo()]);
+ext.page.push(() => [h('h4', 'Lógica da página'), button('Regras e valores da página', 'workflow', () => { S.right = 'logica'; select(S.page.doc.body); }), ...(S.page.doc.querySelector('[data-logica],[data-variaveis]') ? resumo() : [])]);
 ext.commands.push({ name: 'Lógica da página e valores', icon: 'workflow', when: () => !!S.page, run: () => { S.right = 'logica'; select(S.page.doc.body); } }, { name: 'Lógica deste elemento', icon: 'workflow', when: () => !!S.sel, run: () => { S.right = 'logica'; renderPanels(); } });
 
 /* ---------- linhas na página ---------- */

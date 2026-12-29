@@ -5,6 +5,7 @@ import { resolve, relative } from '../fs.js';
 import { mapRefs } from '../edicao/enderecos.js';
 import { ext } from '../registro.js';
 import { site } from './dados.js';
+import { separarFontes } from '../temas.js';
 
 const FORA = [/^pastaviva\/(originais|versoes|rascunhos|idiomas)\//, /^pastaviva\/site\.json$/, /(^|\/)\.(?!well-known\/)[^/]*(\/|$)/, /^(package(-lock)?\.json|yarn\.lock|pnpm-lock\.yaml|readme\.md|vercel\.json|_redirects)$/i, /\.(psd|ai|fig|sketch|pem|key)$/i, /(^|\/)_modelo\.html$/i, /(^|\/)(thumbs\.db|desktop\.ini)$/i];
 /** Original editável de uma arte que a página usa em outro formato: pesa e ninguém vê. */
@@ -25,7 +26,7 @@ async function variantes(p, blob) {
 }
 const leve = (p) => `pastaviva/img/${p.replace(/\.[^.]*$/, '').replace(/[^\w-]+/g, '-')}`;
 async function acelerar(files, diz) {
-  const v = site().velocidade, peso = { antes: 0, depois: 0, imagens: 0 }, html = [...files.keys()].filter((p) => /\.html?$/i.test(p)), usadas = new Map();
+  const v = site().velocidade, peso = { antes: 0, depois: 0, imagens: 0 }, html = [...files.keys()].filter((p) => /\.html?$/i.test(p)), usadas = new Map(), fonte = files.has(CSS_PATH) ? separarFontes(await files.get(CSS_PATH).blob.text()).href : '';
   const pega = async (p) => { if (!/\.(png|jpe?g)$/i.test(p) || !files.has(p) || files.get(p).blob.size < 40000) return null; if (!usadas.has(p)) usadas.set(p, await variantes(p, files.get(p).blob)); return usadas.get(p); };
   const poe = (p, x) => { const n = `${leve(p)}-${x.w}.webp`; files.set(n, { p: n, blob: x.blob }); return n; };
   let i = 0;
@@ -44,6 +45,11 @@ async function acelerar(files, diz) {
     }
     if (v.preguica) d.querySelectorAll('body iframe:not([loading])').forEach((f) => f.setAttribute('loading', 'lazy'));
     if (d.head.querySelector('link[href*="fonts.googleapis.com"]') && !d.head.querySelector('link[rel="preconnect"][href*="fonts.gstatic"]')) { const l = d.createElement('link'); l.rel = 'preconnect'; l.setAttribute('href', 'https://fonts.gstatic.com'); l.setAttribute('crossorigin', ''); d.head.prepend(l, '\n'); }
+    // A fonte do tema é pedida pelo CSS. Avisada aqui, ela vem junto com ele, e não depois.
+    if (fonte && [...d.head.querySelectorAll('link[href]')].some((l) => resolve(p, l.getAttribute('href')) === CSS_PATH) && !d.head.querySelector(`link[href="${fonte}"]`)) {
+      const pre = (at) => { const l = d.createElement('link'); for (const [k, x] of Object.entries(at)) l.setAttribute(k, x); return l; };
+      d.head.querySelector('link[rel="stylesheet"]').before(pre({ rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' }), '\n', pre({ rel: 'preload', as: 'style', href: fonte }), '\n');
+    }
     files.set(p, { p, blob: new Blob([pg.html()], { type: 'text/html' }) });
   }
   if (v.imagens) for (const p of [...files.keys()].filter((x) => /\.css$/i.test(x))) {
